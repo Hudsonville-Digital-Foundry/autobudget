@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_settings" ADD COLUMN "net_paycheck" numeric(10, 2);

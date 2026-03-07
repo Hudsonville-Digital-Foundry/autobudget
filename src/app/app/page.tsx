@@ -74,6 +74,9 @@ export default async function DashboardPage() {
   const bufferContribution = bufferGoal ? Number(bufferGoal.contributionPerPaycheck) : 0
   const ddAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, bufferContribution)
 
+  const netPaycheck = settings.netPaycheck ? Number(settings.netPaycheck) : null
+  const spendingMoney = netPaycheck !== null ? netPaycheck - ddAmount : null
+
   const periodStart = getNextPayDate(settings)
   const periodEnd = getPayPeriodEnd(periodStart, settings.frequency)
   const fullBillInputs = rawBills.map(b => ({
@@ -133,6 +136,20 @@ export default async function DashboardPage() {
           {bufferContribution > 0 && ` + $${bufferContribution.toFixed(2)} buffer contribution`}
         </CardContent>
       </Card>
+
+      {spendingMoney !== null && (
+        <Card>
+          <CardHeader>
+            <CardDescription>Estimated spending money per {PERIODS_LABEL[settings.frequency]}</CardDescription>
+            <CardTitle className="text-2xl font-mono font-semibold">
+              ${spendingMoney.toFixed(2)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            Net paycheck ${netPaycheck!.toFixed(2)} − DD split ${ddAmount.toFixed(2)}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

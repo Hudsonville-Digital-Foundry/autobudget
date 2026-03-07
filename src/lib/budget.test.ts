@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
 
 describe('calculateMonthlyTotal', () => {
   it('returns correct total for mixed bill frequencies including quarterly', () => {
@@ -134,6 +134,36 @@ describe('getUpcomingBills', () => {
     }
     const result = getUpcomingBills([lateBill], periodStart, periodEnd)
     expect(result).toHaveLength(0)
+  })
+})
+
+describe('calculateAccruedEscrow', () => {
+  it('calculates accrued amount for a monthly bill mid-period', () => {
+    // Bill due on the 15th for $300/mo, today is Feb 8
+    // Last due = Jan 15, next due = Feb 15
+    // Elapsed: Jan 15 → Feb 8 = 24 days; period = Jan 15 → Feb 15 = 31 days
+    // accrued = 300 * (24 / 31) ≈ 232.26
+    const today = new Date(Date.UTC(2026, 1, 8)) // Feb 8 2026
+    const bills: FullBillInput[] = [{
+      id: '1', name: 'Rent', amount: 300, frequency: 'monthly',
+      dueDay: 15, dueMonths: null, isActive: true,
+    }]
+    const escrow = calculateAccruedEscrow(bills, today)
+    expect(escrow).toBeGreaterThan(200)
+    expect(escrow).toBeLessThan(300)
+  })
+
+  it('returns 0 for inactive bills', () => {
+    const today = new Date(Date.UTC(2026, 1, 8))
+    const bills: FullBillInput[] = [{
+      id: '1', name: 'Ignored', amount: 500, frequency: 'monthly',
+      dueDay: 1, dueMonths: null, isActive: false,
+    }]
+    expect(calculateAccruedEscrow(bills, today)).toBe(0)
+  })
+
+  it('returns 0 for empty bills array', () => {
+    expect(calculateAccruedEscrow([], new Date())).toBe(0)
   })
 })
 

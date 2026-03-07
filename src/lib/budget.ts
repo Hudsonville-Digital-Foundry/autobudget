@@ -228,6 +228,62 @@ export function calculateMonthlyTotal(bills: BillInput[]): number {
     .reduce((sum, b) => sum + getAnnualAmount(b.amount, b.frequency) / 12, 0)
 }
 
+/**
+ * Returns the total accrued escrow obligation across all active bills as of `today`.
+ * Each bill's accrual = amount × (days_elapsed_since_last_due / days_in_that_period).
+ * This represents money in the bills account that's "spoken for" by upcoming bills.
+ */
+export function calculateAccruedEscrow(bills: FullBillInput[], today: Date): number {
+  return bills
+    .filter(b => b.isActive)
+    .reduce((sum, bill) => {
+      const lastDue = getLastDueDate(bill, today)
+      const nextDue = getNextDueDate(bill, today)
+      if (!lastDue || !nextDue) return sum
+
+      const periodDays =
+        (nextDue.getTime() - lastDue.getTime()) / (1000 * 60 * 60 * 24)
+      const elapsedDays =
+        (today.getTime() - lastDue.getTime()) / (1000 * 60 * 60 * 24)
+
+      const fraction = periodDays > 0 ? Math.min(elapsedDays / periodDays, 1) : 0
+      return sum + bill.amount * fraction
+    }, 0)
+}
+
+/** Most recent due date at or before today */
+function getLastDueDate(bill: FullBillInput, today: Date): Date | null {
+  const start = addMonths(today, -25)
+  const months = getMonthsInRange(start, today)
+  let lastFound: Date | null = null
+
+  for (const { year, month } of months) {
+    if (bill.dueMonths !== null && !bill.dueMonths.includes(month)) continue
+    const maxDay = getDaysInMonth(new Date(Date.UTC(year, month - 1)))
+    const day = Math.min(bill.dueDay, maxDay)
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date <= today) lastFound = date
+  }
+
+  return lastFound
+}
+
+/** Next due date strictly after today */
+function getNextDueDate(bill: FullBillInput, today: Date): Date | null {
+  const end = addMonths(today, 25)
+  const months = getMonthsInRange(today, end)
+
+  for (const { year, month } of months) {
+    if (bill.dueMonths !== null && !bill.dueMonths.includes(month)) continue
+    const maxDay = getDaysInMonth(new Date(Date.UTC(year, month - 1)))
+    const day = Math.min(bill.dueDay, maxDay)
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date > today) return date
+  }
+
+  return null
+}
+
 export function calculateDDAmount(
   bills: BillInput[],
   payrollFrequency: PayrollFrequency,

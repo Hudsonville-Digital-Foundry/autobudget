@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { getUserBills } from '@/app/actions/bills'
 import { getPayrollSettings } from '@/app/actions/payroll'
 import { getBufferGoal } from '@/app/actions/buffer'
-import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal } from '@/lib/budget'
+import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateAccruedEscrow } from '@/lib/budget'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -94,9 +94,16 @@ export default async function DashboardPage() {
       ? Number(bufferGoal.goalValue)
       : Number(bufferGoal.goalValue) * monthlyTotal
     : 0
-  const bufferProgress = bufferGoalAmount > 0 ? Math.min((bufferCurrentBalance / bufferGoalAmount) * 100, 100) : 0
+
+  const today = new Date()
+  const accruedEscrow = calculateAccruedEscrow(fullBillInputs, today)
+  const trueBufferBalance = Math.max(0, bufferCurrentBalance - accruedEscrow)
+
+  const bufferProgress = bufferGoalAmount > 0
+    ? Math.min((trueBufferBalance / bufferGoalAmount) * 100, 100)
+    : 0
   const periodsToGoal = bufferGoal && bufferContribution > 0
-    ? Math.ceil((bufferGoalAmount - bufferCurrentBalance) / bufferContribution)
+    ? Math.ceil((bufferGoalAmount - trueBufferBalance) / bufferContribution)
     : null
 
   const PERIODS_LABEL: Record<string, string> = {
@@ -176,7 +183,10 @@ export default async function DashboardPage() {
               <Progress value={bufferProgress} className="h-2" />
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">
-                  ${bufferCurrentBalance.toFixed(2)} saved
+                  ${trueBufferBalance.toFixed(2)} saved
+                  {accruedEscrow > 0 && (
+                    <span className="text-xs ml-1">(after ${accruedEscrow.toFixed(0)} escrow)</span>
+                  )}
                 </span>
                 <span className="font-medium">{Math.round(bufferProgress)}%</span>
               </div>

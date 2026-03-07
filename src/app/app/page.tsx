@@ -95,7 +95,8 @@ export default async function DashboardPage() {
       : Number(bufferGoal.goalValue) * monthlyTotal
     : 0
 
-  const today = new Date()
+  const now = new Date()
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const accruedEscrow = calculateAccruedEscrow(fullBillInputs, today)
   const trueBufferBalance = Math.max(0, bufferCurrentBalance - accruedEscrow)
 
@@ -184,8 +185,8 @@ export default async function DashboardPage() {
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">
                   ${trueBufferBalance.toFixed(2)} saved
-                  {accruedEscrow > 0 && (
-                    <span className="text-xs ml-1">(after ${accruedEscrow.toFixed(0)} escrow)</span>
+                  {accruedEscrow >= 0.01 && (
+                    <span className="text-xs ml-1">(after ${accruedEscrow.toFixed(2)} earmarked for bills)</span>
                   )}
                 </span>
                 <span className="font-medium">{Math.round(bufferProgress)}%</span>

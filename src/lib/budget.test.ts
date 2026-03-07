@@ -165,6 +165,18 @@ describe('calculateAccruedEscrow', () => {
   it('returns 0 for empty bills array', () => {
     expect(calculateAccruedEscrow([], new Date())).toBe(0)
   })
+
+  it('accrues full amount when bill is due exactly today', () => {
+    // Bill due on the 8th, today is the 8th
+    const today = new Date(Date.UTC(2026, 1, 8)) // Feb 8 2026
+    const bills: FullBillInput[] = [{
+      id: '1', name: 'Due Today', amount: 300, frequency: 'monthly',
+      dueDay: 8, dueMonths: null, isActive: true,
+    }]
+    const escrow = calculateAccruedEscrow(bills, today)
+    // Should be the full $300 since it's due right now
+    expect(escrow).toBeCloseTo(300, 0)
+  })
 })
 
 describe('projectBalance', () => {

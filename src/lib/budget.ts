@@ -262,7 +262,7 @@ function getLastDueDate(bill: FullBillInput, today: Date): Date | null {
     const maxDay = getDaysInMonth(new Date(Date.UTC(year, month - 1)))
     const day = Math.min(bill.dueDay, maxDay)
     const date = new Date(Date.UTC(year, month - 1, day))
-    if (date <= today) lastFound = date
+    if (date < today) lastFound = date
   }
 
   return lastFound
@@ -278,7 +278,7 @@ function getNextDueDate(bill: FullBillInput, today: Date): Date | null {
     const maxDay = getDaysInMonth(new Date(Date.UTC(year, month - 1)))
     const day = Math.min(bill.dueDay, maxDay)
     const date = new Date(Date.UTC(year, month - 1, day))
-    if (date > today) return date
+    if (date >= today) return date
   }
 
   return null

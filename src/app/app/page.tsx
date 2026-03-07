@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getUserBills } from '@/app/actions/bills'
 import { getPayrollSettings } from '@/app/actions/payroll'
 import { getBufferGoal } from '@/app/actions/buffer'
+import { getGoals } from '@/app/actions/savings-goals'
 import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD } from '@/lib/budget'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -43,10 +44,11 @@ function getPayPeriodEnd(start: Date, frequency: string): Date {
 }
 
 export default async function DashboardPage() {
-  const [rawBills, settings, bufferGoal] = await Promise.all([
+  const [rawBills, settings, bufferGoal, goals] = await Promise.all([
     getUserBills(),
     getPayrollSettings(),
     getBufferGoal(),
+    getGoals(),
   ])
 
   if (!settings) {
@@ -73,8 +75,10 @@ export default async function DashboardPage() {
   }))
 
   const bufferContribution = bufferGoal ? Number(bufferGoal.contributionPerPaycheck) : 0
+  const goalsContribution = goals.reduce((sum, g) => sum + Number(g.contributionPerPaycheck), 0)
+  const totalContribution = bufferContribution + goalsContribution
   const roundUp = settings.ddRoundUp ?? 0
-  const rawDDAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, bufferContribution)
+  const rawDDAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, totalContribution)
   const ddAmount = roundUpDD(rawDDAmount, roundUp)
 
   const netPaycheck = settings.netPaycheck ? Number(settings.netPaycheck) : null
@@ -91,7 +95,7 @@ export default async function DashboardPage() {
             isActive: b.isActive || b.isDraft, // include drafts
           })),
           settings.frequency as PayrollFrequency,
-          bufferContribution,
+          totalContribution,
         ),
         roundUp,
       )
@@ -160,7 +164,8 @@ export default async function DashboardPage() {
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           Based on {rawBills.filter(b => b.isActive).length} active bills
-          {bufferContribution > 0 && ` + $${bufferContribution.toFixed(2)} buffer contribution`}
+          {bufferContribution > 0 && ` + $${bufferContribution.toFixed(2)} buffer`}
+          {goalsContribution > 0 && ` + $${goalsContribution.toFixed(2)} savings goals`}
         </CardContent>
       </Card>
 

@@ -43,6 +43,13 @@
       "when": 1772905286172,
       "tag": "0005_noisy_dagger",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1772905478451,
+      "tag": "0006_classy_nebula",
+      "breakpoints": true
     }
   ]
 }

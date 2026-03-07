@@ -1,10 +1,7 @@
 // scripts/cy-run.ts
 import { GenericContainer, Wait } from 'testcontainers'
 import { execa } from 'execa'
-import { existsSync, unlinkSync } from 'fs'
-
 const open = process.argv.includes('--open')
-const ENV_FILE = '.env.test.local'
 
 async function waitForServer(url: string, timeout = 60_000) {
   const deadline = Date.now() + timeout
@@ -65,7 +62,6 @@ async function main() {
     console.log('[cy-run] Shutting down...')
     server.kill()
     await container.stop()
-    if (existsSync(ENV_FILE)) unlinkSync(ENV_FILE)
   }
 
   process.exit(exitCode)

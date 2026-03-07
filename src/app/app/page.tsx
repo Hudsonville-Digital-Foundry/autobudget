@@ -1,0 +1,208 @@
+import Link from 'next/link'
+import { getUserBills } from '@/app/actions/bills'
+import { getPayrollSettings } from '@/app/actions/payroll'
+import { getBufferGoal } from '@/app/actions/buffer'
+import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal } from '@/lib/budget'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { Button } from '@/components/ui/button'
+import { Settings, ArrowRight } from 'lucide-react'
+import { addWeeks, addMonths } from 'date-fns'
+import type { PayrollFrequency, BillFrequency } from '@/lib/budget'
+
+function getNextPayDate(settings: { frequency: string; nextPayDate: string }): Date {
+  const today = new Date()
+  let date = new Date(settings.nextPayDate)
+  while (date <= today) {
+    switch (settings.frequency) {
+      case 'weekly':       date = addWeeks(date, 1); break
+      case 'bi-weekly':    date = addWeeks(date, 2); break
+      case 'semi-monthly':
+        date = date.getDate() < 15
+          ? new Date(date.getFullYear(), date.getMonth(), 15)
+          : new Date(date.getFullYear(), date.getMonth() + 1, 1)
+        break
+      case 'monthly':      date = addMonths(date, 1); break
+    }
+  }
+  return date
+}
+
+function getPayPeriodEnd(start: Date, frequency: string): Date {
+  switch (frequency) {
+    case 'weekly':       return addWeeks(start, 1)
+    case 'bi-weekly':    return addWeeks(start, 2)
+    case 'semi-monthly': return start.getDate() < 15
+        ? new Date(start.getFullYear(), start.getMonth(), 15)
+        : addMonths(new Date(start.getFullYear(), start.getMonth(), 1), 1)
+    case 'monthly':      return addMonths(start, 1)
+    default:             return addWeeks(start, 2)
+  }
+}
+
+export default async function DashboardPage() {
+  const [rawBills, settings, bufferGoal] = await Promise.all([
+    getUserBills(),
+    getPayrollSettings(),
+    getBufferGoal(),
+  ])
+
+  if (!settings) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
+        <h1 className="text-2xl font-semibold">Welcome to Autobudget</h1>
+        <p className="text-muted-foreground max-w-sm">
+          Start by configuring your payroll schedule so we can calculate your direct deposit split.
+        </p>
+        <Button asChild>
+          <Link href="/app/settings">
+            <Settings className="size-4" />
+            Set Up Payroll
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const billInputs = rawBills.map(b => ({
+    amount: Number(b.amount),
+    frequency: b.frequency as BillFrequency,
+    isActive: b.isActive,
+  }))
+
+  const bufferContribution = bufferGoal ? Number(bufferGoal.contributionPerPaycheck) : 0
+  const ddAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, bufferContribution)
+
+  const periodStart = getNextPayDate(settings)
+  const periodEnd = getPayPeriodEnd(periodStart, settings.frequency)
+  const fullBillInputs = rawBills.map(b => ({
+    id: b.id,
+    name: b.name,
+    amount: Number(b.amount),
+    frequency: b.frequency as BillFrequency,
+    dueDay: b.dueDay,
+    dueMonths: b.dueMonths ?? null,
+    isActive: b.isActive,
+  }))
+  const upcoming = getUpcomingBills(fullBillInputs, periodStart, periodEnd)
+
+  const bufferCurrentBalance = bufferGoal ? Number(bufferGoal.currentBalance) : 0
+  const monthlyTotal = calculateMonthlyTotal(billInputs)
+  const bufferGoalAmount = bufferGoal
+    ? bufferGoal.goalType === 'flat'
+      ? Number(bufferGoal.goalValue)
+      : Number(bufferGoal.goalValue) * monthlyTotal
+    : 0
+  const bufferProgress = bufferGoalAmount > 0 ? Math.min((bufferCurrentBalance / bufferGoalAmount) * 100, 100) : 0
+  const periodsToGoal = bufferGoal && bufferContribution > 0
+    ? Math.ceil((bufferGoalAmount - bufferCurrentBalance) / bufferContribution)
+    : null
+
+  const PERIODS_LABEL: Record<string, string> = {
+    weekly: 'week', 'bi-weekly': 'paycheck', 'semi-monthly': 'paycheck', monthly: 'month'
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Your Bills account at a glance.</p>
+      </div>
+
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader>
+          <CardDescription>Recommended direct deposit to Bills account</CardDescription>
+          <CardTitle className="text-4xl font-mono font-bold text-primary">
+            ${ddAmount.toFixed(2)}
+            <span className="text-lg font-normal text-muted-foreground ml-2">
+              per {PERIODS_LABEL[settings.frequency]}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          Based on {rawBills.filter(b => b.isActive).length} active bills
+          {bufferContribution > 0 && ` + $${bufferContribution.toFixed(2)} buffer contribution`}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Upcoming Bills</CardTitle>
+            <CardDescription>Due in your next pay period</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No bills due this pay period.</p>
+            ) : (
+              <ul className="space-y-3">
+                {upcoming.map(bill => (
+                  <li key={`${bill.id}-${bill.dueDate.toISOString()}`} className="flex items-center justify-between text-sm">
+                    <div>
+                      <p className="font-medium">{bill.name}</p>
+                      <p className="text-muted-foreground">
+                        Due {bill.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </p>
+                    </div>
+                    <span className="font-mono font-medium">${bill.amount.toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button variant="link" className="mt-3 px-0 h-auto" asChild>
+              <Link href="/app/bills">
+                View all bills <ArrowRight className="size-3 ml-1" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        {bufferGoal ? (
+          <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base">Bills Buffer</CardTitle>
+                <Badge variant="outline" className="text-amber-700 border-amber-300 dark:text-amber-400">
+                  Sinking Fund
+                </Badge>
+              </div>
+              <CardDescription>
+                Goal: ${bufferGoalAmount.toFixed(2)}
+                {bufferGoal.goalType === 'months' && ` (${bufferGoal.goalValue} months of bills)`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Progress value={bufferProgress} className="h-2" />
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">
+                  ${bufferCurrentBalance.toFixed(2)} saved
+                </span>
+                <span className="font-medium">{Math.round(bufferProgress)}%</span>
+              </div>
+              {periodsToGoal !== null && periodsToGoal > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  ~{periodsToGoal} paychecks to goal at ${bufferContribution.toFixed(2)}/paycheck
+                </p>
+              )}
+              {bufferProgress >= 100 && (
+                <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                  Buffer goal reached!
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+              <p className="text-sm text-muted-foreground">No buffer goal set.</p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/app/settings">Set Up Buffer</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}

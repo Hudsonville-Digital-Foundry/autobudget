@@ -81,3 +81,29 @@ export async function deleteBill(id: string) {
   revalidatePath('/app')
   revalidatePath('/app/bills')
 }
+
+export type BulkBillRow = {
+  name: string
+  amount: string
+  frequency: BillFrequency
+  dueDay: number
+  startDate: string
+}
+
+export async function bulkCreateBills(rows: BulkBillRow[]) {
+  const user = await requireUser()
+  if (!rows.length) return
+  await db.insert(bills).values(
+    rows.map(r => ({
+      userId: user.id,
+      name: r.name,
+      amount: r.amount,
+      frequency: r.frequency,
+      dueDay: r.dueDay,
+      startDate: r.startDate,
+      isActive: true,
+    }))
+  )
+  revalidatePath('/app/bills')
+  revalidatePath('/app')
+}

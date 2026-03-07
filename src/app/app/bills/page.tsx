@@ -14,12 +14,17 @@ export default async function BillsPage() {
           <h1 className="text-2xl font-semibold">Bills</h1>
           <p className="text-sm text-muted-foreground">All recurring bills in your Bills account.</p>
         </div>
-        <Button asChild>
-          <Link href="/app/bills/new">
-            <Plus className="size-4" />
-            Add Bill
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/app/bills/bulk">Bulk Add</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/app/bills/new">
+              <Plus className="size-4" />
+              Add Bill
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <BillsListClient bills={bills} />

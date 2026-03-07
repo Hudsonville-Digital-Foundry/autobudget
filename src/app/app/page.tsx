@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { Settings, ArrowRight } from 'lucide-react'
+import { TooltipHint } from '@/components/tooltip-hint'
 import { addWeeks, addMonths } from 'date-fns'
 import type { PayrollFrequency, BillFrequency } from '@/lib/budget'
 
@@ -125,7 +126,14 @@ export default async function DashboardPage() {
 
       <Card className="border-primary/20 bg-primary/5">
         <CardHeader>
-          <CardDescription>Recommended direct deposit to Bills account</CardDescription>
+          <CardDescription className="flex items-center">
+            Recommended direct deposit to Bills account
+            <TooltipHint>
+              How much to split to a separate Bills-only bank account each paycheck.
+              It covers all your recurring bills spread evenly across your pay periods,
+              plus your buffer contribution.
+            </TooltipHint>
+          </CardDescription>
           <CardTitle className="text-4xl font-mono font-bold text-primary">
             ${ddAmount.toFixed(2)}
             <span className="text-lg font-normal text-muted-foreground ml-2">
@@ -189,7 +197,13 @@ export default async function DashboardPage() {
           <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20">
             <CardHeader>
               <div className="flex items-center gap-2">
-                <CardTitle className="text-base">Bills Buffer</CardTitle>
+                <CardTitle className="text-base flex items-center gap-1">
+                  Bills Buffer
+                  <TooltipHint>
+                    A sinking fund builds a cushion so unexpected bill changes or missed
+                    paychecks don&apos;t overdraw your Bills account. Aim for 1–3 months of bills.
+                  </TooltipHint>
+                </CardTitle>
                 <Badge variant="outline" className="text-amber-700 border-amber-300 dark:text-amber-400">
                   Sinking Fund
                 </Badge>

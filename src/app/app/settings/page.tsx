@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { TooltipHint } from '@/components/tooltip-hint'
 
 export default async function SettingsPage() {
   const [settings, bufferGoal] = await Promise.all([
@@ -116,7 +117,13 @@ export default async function SettingsPage() {
             })
           }} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="goalType">Goal Type</Label>
+              <Label htmlFor="goalType" className="flex items-center">
+                Goal Type
+                <TooltipHint>
+                  &quot;X months of bills&quot; sets your target as a multiple of your average monthly bill total.
+                  For example, 2 months means you want 2× your monthly bills saved as a cushion.
+                </TooltipHint>
+              </Label>
               <Select name="goalType" defaultValue={bufferGoal?.goalType ?? 'months'}>
                 <SelectTrigger id="goalType">
                   <SelectValue />

@@ -225,7 +225,7 @@ function getMonthsInRange(
 export function calculateMonthlyTotal(bills: BillInput[]): number {
   return bills
     .filter(b => b.isActive)
-    .reduce((sum, b) => sum + (b.amount * BILL_PERIODS_PER_YEAR[b.frequency]) / 12, 0)
+    .reduce((sum, b) => sum + getAnnualAmount(b.amount, b.frequency) / 12, 0)
 }
 
 export function calculateDDAmount(

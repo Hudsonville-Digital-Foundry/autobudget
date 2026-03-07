@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
 
 describe('calculateMonthlyTotal', () => {
   it('returns correct total for mixed bill frequencies including quarterly', () => {
@@ -176,6 +176,24 @@ describe('calculateAccruedEscrow', () => {
     const escrow = calculateAccruedEscrow(bills, today)
     // Should be the full $300 since it's due right now
     expect(escrow).toBeCloseTo(300, 0)
+  })
+})
+
+describe('roundUpDD', () => {
+  it('rounds up to nearest dollar', () => {
+    expect(roundUpDD(245.33, 1)).toBe(246)
+  })
+  it('rounds up to nearest $5', () => {
+    expect(roundUpDD(243.01, 5)).toBe(245)
+  })
+  it('rounds up to nearest $10', () => {
+    expect(roundUpDD(241.01, 10)).toBe(250)
+  })
+  it('does not change an already-exact amount', () => {
+    expect(roundUpDD(250, 10)).toBe(250)
+  })
+  it('returns amount unchanged when increment is 0', () => {
+    expect(roundUpDD(245.33, 0)).toBe(245.33)
   })
 })
 

@@ -1,5 +1,5 @@
 import {
-  pgTable, pgEnum, text, numeric, date, timestamp
+  pgTable, pgEnum, text, numeric, integer, date, timestamp
 } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 
@@ -15,6 +15,7 @@ export const payrollSettings = pgTable("payroll_settings", {
   frequency: payrollFrequencyEnum("frequency").notNull(),
   nextPayDate: date("next_pay_date").notNull(),
   netPaycheck: numeric("net_paycheck", { precision: 10, scale: 2 }),
+  ddRoundUp: integer("dd_round_up").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 })

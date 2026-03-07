@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_settings" ADD COLUMN "dd_round_up" integer DEFAULT 0 NOT NULL;

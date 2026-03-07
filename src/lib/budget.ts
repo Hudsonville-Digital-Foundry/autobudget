@@ -298,3 +298,8 @@ export function calculateDDAmount(
   const periods = PAYROLL_PERIODS_PER_YEAR[payrollFrequency]
   return annualTotal / periods + bufferContributionPerPaycheck
 }
+
+export function roundUpDD(amount: number, increment: number): number {
+  if (increment <= 0) return amount
+  return Math.ceil(amount / increment) * increment
+}

@@ -26,6 +26,7 @@ export async function upsertPayrollSettings(data: {
   frequency: 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly'
   nextPayDate: string // ISO date string YYYY-MM-DD
   netPaycheck?: string | null
+  ddRoundUp?: number
 }) {
   const user = await requireUser()
 
@@ -34,7 +35,12 @@ export async function upsertPayrollSettings(data: {
     .values({ userId: user.id, ...data })
     .onConflictDoUpdate({
       target: payrollSettings.userId,
-      set: { frequency: data.frequency, nextPayDate: data.nextPayDate, netPaycheck: data.netPaycheck ?? null },
+      set: {
+        frequency: data.frequency,
+        nextPayDate: data.nextPayDate,
+        netPaycheck: data.netPaycheck ?? null,
+        ddRoundUp: data.ddRoundUp ?? 0,
+      },
     })
 
   revalidatePath('/app')

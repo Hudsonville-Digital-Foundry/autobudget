@@ -19,6 +19,7 @@ export default async function SettingsPage() {
       frequency: formData.get('frequency') as 'weekly' | 'bi-weekly' | 'semi-monthly' | 'monthly',
       nextPayDate: formData.get('nextPayDate') as string,
       netPaycheck: netPaycheck !== '' ? netPaycheck : null,
+      ddRoundUp: Number(formData.get('ddRoundUp') ?? 0),
     })
   }
 
@@ -75,6 +76,21 @@ export default async function SettingsPage() {
                 placeholder="Your take-home pay per paycheck"
                 defaultValue={settings?.netPaycheck ?? ''}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="ddRoundUp">Round Up DD to Nearest</Label>
+              <Select name="ddRoundUp" defaultValue={String(settings?.ddRoundUp ?? 0)}>
+                <SelectTrigger id="ddRoundUp">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">No rounding</SelectItem>
+                  <SelectItem value="1">Nearest $1</SelectItem>
+                  <SelectItem value="5">Nearest $5</SelectItem>
+                  <SelectItem value="10">Nearest $10</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <Button type="submit">Save Settings</Button>

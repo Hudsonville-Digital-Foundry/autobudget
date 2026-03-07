@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { getUserBills } from '@/app/actions/bills'
 import { getPayrollSettings } from '@/app/actions/payroll'
 import { getBufferGoal } from '@/app/actions/buffer'
-import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateAccruedEscrow } from '@/lib/budget'
+import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD } from '@/lib/budget'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -72,7 +72,9 @@ export default async function DashboardPage() {
   }))
 
   const bufferContribution = bufferGoal ? Number(bufferGoal.contributionPerPaycheck) : 0
-  const ddAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, bufferContribution)
+  const roundUp = settings.ddRoundUp ?? 0
+  const rawDDAmount = calculateDDAmount(billInputs, settings.frequency as PayrollFrequency, bufferContribution)
+  const ddAmount = roundUpDD(rawDDAmount, roundUp)
 
   const netPaycheck = settings.netPaycheck ? Number(settings.netPaycheck) : null
   const spendingMoney = netPaycheck !== null ? netPaycheck - ddAmount : null

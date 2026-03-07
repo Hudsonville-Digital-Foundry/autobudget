@@ -19,6 +19,12 @@ const ALL_MONTHS = [
   { value: 11, label: 'November'},{ value: 12, label: 'December' },
 ]
 
+const EXPECTED_MONTH_COUNT: Partial<Record<string, number>> = {
+  quarterly: 4,
+  'semi-annual': 2,
+  annual: 1,
+}
+
 function getAutoMonths(selectedMonth: number, frequency: string): number[] {
   if (frequency === 'quarterly') {
     return [0, 3, 6, 9]
@@ -129,6 +135,21 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
               </button>
             ))}
           </div>
+          {(() => {
+            const expected = EXPECTED_MONTH_COUNT[frequency]
+            if (!expected) return null
+            if (selectedMonths.length === 0) return null
+            if (selectedMonths.length === expected) return null
+            const label =
+              frequency === 'quarterly' ? 'Quarterly bills occur 4 times per year' :
+              frequency === 'semi-annual' ? 'Semi-annual bills occur 2 times per year' :
+              'Annual bills occur once per year'
+            return (
+              <p className="text-sm text-amber-600 dark:text-amber-400">
+                {label}. You have {selectedMonths.length} selected.
+              </p>
+            )
+          })()}
         </div>
       )}
 

@@ -138,12 +138,38 @@ export default async function DashboardPage() {
     weekly: 'week', 'bi-weekly': 'paycheck', 'semi-monthly': 'paycheck', monthly: 'month'
   }
 
+  const notifications: { type: 'success' | 'info'; message: string }[] = []
+
+  if (bufferGoalAmount > 0 && trueBufferBalance >= bufferGoalAmount) {
+    notifications.push({ type: 'success', message: 'Bills Buffer goal reached! Consider pausing contributions or increasing your goal.' })
+  }
+
+  for (const goal of goals) {
+    if (Number(goal.currentBalance) >= Number(goal.targetAmount)) {
+      notifications.push({ type: 'success', message: `Savings goal "${goal.name}" is complete!` })
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Dashboard</h1>
         <p className="text-sm text-muted-foreground">Your Bills account at a glance.</p>
       </div>
+
+      {notifications.length > 0 && (
+        <div className="space-y-2">
+          {notifications.map((n, i) => (
+            <div key={i} className={`rounded-lg p-3 text-sm font-medium ${
+              n.type === 'success'
+                ? 'bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/20 dark:text-green-400 dark:border-green-900'
+                : 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900'
+            }`}>
+              {n.message}
+            </div>
+          ))}
+        </div>
+      )}
 
       <Card className="border-primary/20 bg-primary/5">
         <CardHeader>

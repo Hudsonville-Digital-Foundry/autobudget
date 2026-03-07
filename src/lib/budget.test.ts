@@ -1,5 +1,23 @@
 import { describe, it, expect } from 'vitest'
-import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, rollingAverage, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+
+describe('rollingAverage', () => {
+  it('returns average of all values when count <= periods', () => {
+    expect(rollingAverage([100, 200, 300], 6)).toBeCloseTo(200)
+  })
+
+  it('returns average of last N values when count > periods', () => {
+    expect(rollingAverage([50, 50, 100, 200, 300, 400, 500], 3)).toBeCloseTo(400)
+  })
+
+  it('returns 0 for empty array', () => {
+    expect(rollingAverage([], 6)).toBe(0)
+  })
+
+  it('handles single value', () => {
+    expect(rollingAverage([250], 6)).toBe(250)
+  })
+})
 
 describe('calculateMonthlyTotal', () => {
   it('returns correct total for mixed bill frequencies including quarterly', () => {

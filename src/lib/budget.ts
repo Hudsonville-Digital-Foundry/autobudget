@@ -303,3 +303,9 @@ export function roundUpDD(amount: number, increment: number): number {
   if (increment <= 0) return amount
   return Math.ceil(amount / increment) * increment
 }
+
+export function rollingAverage(amounts: number[], periods: number = 6): number {
+  const recent = amounts.slice(-periods)
+  if (!recent.length) return 0
+  return recent.reduce((s, n) => s + n, 0) / recent.length
+}

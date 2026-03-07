@@ -39,8 +39,8 @@ function getAutoMonths(selectedMonth: number, frequency: string): number[] {
 }
 
 type Props = {
-  defaultValues?: Partial<BillFormData & { isActive: boolean }>
-  onSubmit: (data: BillFormData & { isActive?: boolean }) => Promise<void>
+  defaultValues?: Partial<BillFormData & { isActive: boolean; isDraft: boolean }>
+  onSubmit: (data: BillFormData & { isActive?: boolean; isDraft?: boolean }) => Promise<void>
   submitLabel: string
 }
 
@@ -48,6 +48,7 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
   const router = useRouter()
   const [frequency, setFrequency] = useState<BillFrequency>(defaultValues?.frequency ?? 'monthly')
   const [selectedMonths, setSelectedMonths] = useState<number[]>(defaultValues?.dueMonths ?? [])
+  const [isDraft, setIsDraft] = useState(defaultValues?.isDraft ?? false)
   const [loading, setLoading] = useState(false)
 
   const needsDueMonths = NEEDS_DUE_MONTHS.includes(frequency)
@@ -77,6 +78,7 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
       startDate: form.get('startDate') as string,
       notes: (form.get('notes') as string) || null,
       category: (form.get('category') as string) || null,
+      isDraft,
     })
 
     router.push('/app/bills')
@@ -187,6 +189,24 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
           placeholder="Any notes about this bill"
           defaultValue={defaultValues?.notes ?? ''}
         />
+      </div>
+
+      <div className="flex items-start gap-2 pt-1">
+        <input
+          id="isDraft"
+          type="checkbox"
+          className="mt-0.5 size-4 accent-primary cursor-pointer"
+          checked={isDraft}
+          onChange={e => setIsDraft(e.target.checked)}
+        />
+        <div>
+          <Label htmlFor="isDraft" className="cursor-pointer font-normal">
+            Draft / hypothetical bill
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            Draft bills are excluded from your DD calculation but shown in forecasting mode.
+          </p>
+        </div>
       </div>
 
       <div className="flex gap-3 pt-2">

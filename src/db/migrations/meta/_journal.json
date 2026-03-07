@@ -36,6 +36,13 @@
       "when": 1772904636579,
       "tag": "0004_sour_magik",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1772905286172,
+      "tag": "0005_noisy_dagger",
+      "breakpoints": true
     }
   ]
 }

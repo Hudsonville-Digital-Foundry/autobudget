@@ -21,6 +21,7 @@ export const bills = pgTable("bills", {
   notes: text("notes"),
   category: text("category"),
   isActive: boolean("is_active").default(true).notNull(),
+  isDraft: boolean("is_draft").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 })

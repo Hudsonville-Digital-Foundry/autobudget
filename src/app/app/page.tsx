@@ -80,6 +80,23 @@ export default async function DashboardPage() {
   const netPaycheck = settings.netPaycheck ? Number(settings.netPaycheck) : null
   const spendingMoney = netPaycheck !== null ? netPaycheck - ddAmount : null
 
+  // Forecasting: treat draft bills as active to compute what-if DD
+  const draftBills = rawBills.filter(b => b.isDraft)
+  const forecastedDDAmount = draftBills.length > 0
+    ? roundUpDD(
+        calculateDDAmount(
+          rawBills.map(b => ({
+            amount: Number(b.amount),
+            frequency: b.frequency as BillFrequency,
+            isActive: b.isActive || b.isDraft, // include drafts
+          })),
+          settings.frequency as PayrollFrequency,
+          bufferContribution,
+        ),
+        roundUp,
+      )
+    : null
+
   const periodStart = getNextPayDate(settings)
   const periodEnd = getPayPeriodEnd(periodStart, settings.frequency)
   const fullBillInputs = rawBills.map(b => ({
@@ -157,6 +174,32 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
             Net paycheck ${netPaycheck!.toFixed(2)} − DD split ${ddAmount.toFixed(2)}
+          </CardContent>
+        </Card>
+      )}
+
+      {forecastedDDAmount !== null && (
+        <Card className="border-dashed border-blue-300 dark:border-blue-700">
+          <CardHeader>
+            <CardTitle className="text-base text-blue-700 dark:text-blue-400">Forecasting Mode</CardTitle>
+            <CardDescription>
+              {draftBills.length} draft bill{draftBills.length !== 1 ? 's' : ''} — what-if scenario
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <p className="font-mono text-xl font-semibold">
+              ${forecastedDDAmount.toFixed(2)}{' '}
+              <span className="text-sm font-normal text-muted-foreground">
+                / {PERIODS_LABEL[settings.frequency]}
+              </span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              +${(forecastedDDAmount - ddAmount).toFixed(2)} over current DD split if you add{' '}
+              {draftBills.map(b => b.name).join(', ')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              <Link href="/app/bills" className="underline underline-offset-2">Manage draft bills →</Link>
+            </p>
           </CardContent>
         </Card>
       )}

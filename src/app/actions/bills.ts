@@ -24,6 +24,7 @@ export type BillFormData = {
   startDate: string // ISO date string
   notes?: string | null
   category?: string | null
+  isDraft?: boolean
 }
 
 export async function getUserBills() {
@@ -45,14 +46,15 @@ export async function createBill(data: BillFormData) {
     startDate: data.startDate,
     notes: data.notes ?? null,
     category: data.category ?? null,
-    isActive: true,
+    isDraft: data.isDraft ?? false,
+    isActive: data.isDraft ? false : true,
   })
 
   revalidatePath('/app')
   revalidatePath('/app/bills')
 }
 
-export async function updateBill(id: string, data: Partial<BillFormData> & { isActive?: boolean }) {
+export async function updateBill(id: string, data: Partial<BillFormData> & { isActive?: boolean; isDraft?: boolean }) {
   const user = await requireUser()
 
   await db
@@ -68,6 +70,7 @@ export async function updateBill(id: string, data: Partial<BillFormData> & { isA
       ...(data.notes !== undefined && { notes: data.notes }),
       ...(data.category !== undefined && { category: data.category }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
+      ...(data.isDraft !== undefined && { isDraft: data.isDraft }),
     })
     .where(and(eq(bills.id, id), eq(bills.userId, user.id)))
 

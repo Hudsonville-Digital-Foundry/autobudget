@@ -113,7 +113,14 @@ export function BillsListClient({ bills: initialBills }: { bills: Bill[] }) {
           )}
           {filtered.map(bill => (
             <TableRow key={bill.id} className={!bill.isActive ? 'opacity-50' : ''}>
-              <TableCell className="font-medium">{bill.name}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium">{bill.name}</span>
+                  {bill.category && (
+                    <Badge variant="secondary" className="text-xs">{bill.category}</Badge>
+                  )}
+                </div>
+              </TableCell>
               <TableCell className="text-muted-foreground">{bill.biller ?? '—'}</TableCell>
               <TableCell>{FREQUENCY_LABELS[bill.frequency]}</TableCell>
               <TableCell className="text-right font-mono">

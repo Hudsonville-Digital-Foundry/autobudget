@@ -75,6 +75,8 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
       dueDay: parseInt(form.get('dueDay') as string),
       dueMonths: needsDueMonths ? selectedMonths : null,
       startDate: form.get('startDate') as string,
+      notes: (form.get('notes') as string) || null,
+      category: (form.get('category') as string) || null,
     })
 
     router.push('/app/bills')
@@ -163,6 +165,28 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
         <Label htmlFor="startDate">Start Date</Label>
         <Input id="startDate" name="startDate" type="date"
           defaultValue={defaultValues?.startDate} required />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="category">Category <span className="text-muted-foreground text-xs">(optional)</span></Label>
+        <Input
+          id="category"
+          name="category"
+          placeholder="e.g. Utilities, Insurance, Subscriptions"
+          defaultValue={defaultValues?.category ?? ''}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="notes">Notes <span className="text-muted-foreground text-xs">(optional)</span></Label>
+        <textarea
+          id="notes"
+          name="notes"
+          className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          rows={2}
+          placeholder="Any notes about this bill"
+          defaultValue={defaultValues?.notes ?? ''}
+        />
       </div>
 
       <div className="flex gap-3 pt-2">

@@ -6,7 +6,7 @@ import * as schema from "@/db/schema"
 
 export const auth = betterAuth({
   baseURL: {
-    allowedHosts: ["*.vercel.app", "localhost:3000"],
+    allowedHosts: ["*.vercel.app", "localhost:3000", "budget.mcnees.me"],
   },
   emailAndPassword: {
     enabled: true,

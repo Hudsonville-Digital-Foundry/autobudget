@@ -5,6 +5,9 @@ import { nextCookies } from "better-auth/next-js"
 import * as schema from "@/db/schema"
 
 export const auth = betterAuth({
+  baseURL: {
+    allowedHosts: ["*.vercel.app", "localhost:3000"],
+  },
   emailAndPassword: {
     enabled: true,
   },

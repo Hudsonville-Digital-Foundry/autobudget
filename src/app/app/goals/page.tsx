@@ -16,7 +16,7 @@ export default async function GoalsPage() {
   return (
     <div className="space-y-6 max-w-lg">
       <div>
-        <h1 className="text-2xl font-semibold">Savings Goals</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Savings Goals</h1>
         <p className="text-sm text-muted-foreground">
           Each goal&apos;s contribution is added to your direct deposit split.
         </p>

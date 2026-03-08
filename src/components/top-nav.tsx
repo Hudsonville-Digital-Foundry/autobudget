@@ -30,9 +30,9 @@ export function TopNav() {
   }
 
   return (
-    <header className="border-b bg-background sticky top-0 z-40">
+    <header className="border-b bg-background/95 backdrop-blur-sm sticky top-0 z-40 shadow-xs">
       <div className="container mx-auto flex h-14 items-center gap-6 px-4">
-        <Link href="/app" className="text-base font-semibold tracking-tight shrink-0">
+        <Link href="/app" className="text-base font-bold tracking-tight shrink-0 text-primary">
           Autobudget
         </Link>
 
@@ -45,7 +45,7 @@ export function TopNav() {
                 href={item.href}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
                   isActive
-                    ? 'bg-muted font-medium text-foreground'
+                    ? 'bg-primary/10 font-medium text-primary'
                     : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
                 }`}
               >

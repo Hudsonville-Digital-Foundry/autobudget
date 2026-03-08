@@ -123,7 +123,7 @@ export function BillsListClient({ bills: initialBills }: { bills: Bill[] }) {
               </TableCell>
               <TableCell className="text-muted-foreground">{bill.biller ?? '—'}</TableCell>
               <TableCell>{FREQUENCY_LABELS[bill.frequency]}</TableCell>
-              <TableCell className="text-right font-mono">
+              <TableCell className="text-right font-financial">
                 ${Number(bill.amount).toFixed(2)}
               </TableCell>
               <TableCell>

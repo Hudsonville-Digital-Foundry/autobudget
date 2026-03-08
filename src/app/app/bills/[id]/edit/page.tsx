@@ -38,7 +38,7 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Edit Bill</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Edit Bill</h1>
           <p className="text-sm text-muted-foreground">{definedBill.name}</p>
         </div>
         <div className="flex gap-2">
@@ -55,7 +55,7 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
 
       {avg !== null && Math.abs(avg - Number(definedBill.amount)) > 1 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20 p-3 text-sm text-amber-700 dark:text-amber-400">
-          Rolling 6-month average: <span className="font-mono font-semibold">${avg.toFixed(2)}</span> — consider updating your bill amount.
+          Rolling 6-month average: <span className="font-financial font-semibold">${avg.toFixed(2)}</span> — consider updating your bill amount.
         </div>
       )}
 

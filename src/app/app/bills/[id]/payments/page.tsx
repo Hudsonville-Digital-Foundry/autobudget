@@ -23,14 +23,14 @@ export default async function PaymentHistoryPage({ params }: { params: Promise<{
         <Link href={`/app/bills/${id}/edit`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2">
           <ArrowLeft className="size-3" /> Back to edit
         </Link>
-        <h1 className="text-2xl font-semibold">Payment History</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Payment History</h1>
         <p className="text-sm text-muted-foreground">{bill.name}</p>
       </div>
 
       {payments.length >= 1 && (
         <div className="rounded-lg border p-4 space-y-1">
           <p className="text-sm font-medium">Rolling 6-month average</p>
-          <p className="text-2xl font-mono font-semibold">${avg.toFixed(2)}</p>
+          <p className="text-2xl font-financial font-semibold">${avg.toFixed(2)}</p>
           {payments.length >= 3 && Math.abs(avg - Number(bill.amount)) > 1 && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               Your bill is set to ${Number(bill.amount).toFixed(2)} — consider updating it to match the average.
@@ -69,7 +69,7 @@ export default async function PaymentHistoryPage({ params }: { params: Promise<{
                 <span className="text-muted-foreground">
                   {new Date(p.paidDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
                 </span>
-                <span className="font-mono font-medium">${Number(p.amount).toFixed(2)}</span>
+                <span className="font-financial font-medium">${Number(p.amount).toFixed(2)}</span>
                 <form action={async () => {
                   'use server'
                   await deletePayment(p.id)

@@ -65,7 +65,7 @@ export default function BulkAddPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-semibold">Bulk Add Bills</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Bulk Add Bills</h1>
         <p className="text-sm text-muted-foreground">Fill in each row — blank rows are ignored.</p>
       </div>
 

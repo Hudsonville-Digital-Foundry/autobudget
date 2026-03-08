@@ -6,8 +6,8 @@ export default function LandingPage() {
   return (
     <div className="flex min-h-svh flex-col">
       {/* Header */}
-      <header className="border-b px-6 py-4 flex items-center justify-between sticky top-0 bg-background z-40">
-        <span className="font-semibold text-lg">Autobudget</span>
+      <header className="border-b px-6 py-4 flex items-center justify-between sticky top-0 bg-background/95 backdrop-blur-sm z-40 shadow-xs">
+        <span className="font-bold text-lg text-primary">Autobudget</span>
         <div className="flex items-center gap-3">
           <Button variant="ghost" asChild>
             <Link href="/sign-in">Sign in</Link>
@@ -20,20 +20,21 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="flex flex-col items-center justify-center text-center px-6 py-24 gap-6">
-          <div className="inline-flex items-center gap-2 rounded-full border bg-muted/60 px-4 py-1.5 text-sm text-muted-foreground mb-2">
+        <section className="relative flex flex-col items-center justify-center text-center px-6 py-24 gap-6 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent" />
+          <div className="relative inline-flex items-center gap-2 rounded-full border bg-muted/60 px-4 py-1.5 text-sm text-muted-foreground mb-2">
             <Sparkles className="size-3.5" />
             The two-account method
           </div>
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight max-w-2xl">
+          <h1 className="relative text-4xl sm:text-6xl font-bold tracking-tight max-w-2xl">
             Put your budget{' '}
             <span className="text-primary">on autopilot.</span>
           </h1>
-          <p className="text-muted-foreground text-lg max-w-xl">
+          <p className="relative text-muted-foreground text-lg max-w-xl">
             Autobudget calculates exactly how much to direct deposit to a dedicated Bills account
             every paycheck — so every bill is covered automatically, forever.
           </p>
-          <div className="flex items-center gap-3">
+          <div className="relative flex items-center gap-3">
             <Button size="lg" asChild>
               <Link href="/sign-up">
                 Start for free <ArrowRight className="size-4 ml-1" />
@@ -56,7 +57,7 @@ export default function LandingPage() {
             </div>
 
             <div className="grid sm:grid-cols-2 gap-6">
-              <div className="rounded-xl border bg-background p-6 space-y-3">
+              <div className="rounded-xl border bg-background p-6 space-y-3 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
                 <div className="size-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
                   <Banknote className="size-5 text-blue-600 dark:text-blue-400" />
                 </div>
@@ -68,7 +69,7 @@ export default function LandingPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-background p-6 space-y-3">
+              <div className="rounded-xl border bg-background p-6 space-y-3 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
                 <div className="size-10 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
                   <DollarSign className="size-5 text-green-600 dark:text-green-400" />
                 </div>
@@ -115,7 +116,7 @@ export default function LandingPage() {
                 },
               ].map(item => (
                 <li key={item.step} className="flex gap-5">
-                  <div className="flex-shrink-0 size-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
+                  <div className="flex-shrink-0 size-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm transition-transform hover:scale-110">
                     {item.step}
                   </div>
                   <div className="pt-0.5 space-y-1">
@@ -169,7 +170,7 @@ export default function LandingPage() {
         </section>
 
         {/* CTA */}
-        <section className="border-t px-6 py-20">
+        <section className="border-t px-6 py-20 bg-gradient-to-b from-transparent to-primary/5">
           <div className="mx-auto max-w-xl text-center space-y-6">
             <div className="space-y-3">
               <h2 className="text-3xl font-bold">Ready to autopilot your budget?</h2>

@@ -1,15 +1,21 @@
 // src/db/index.ts
 import { drizzle } from "drizzle-orm/neon-http"
-import { neon, neonConfig } from "@neondatabase/serverless"
+import { neon } from "@neondatabase/serverless"
 import { config } from "dotenv"
 
 config({ path: ".env" })
 
-// In test mode, redirect HTTP queries to the local Neon proxy container
-// instead of the production Neon endpoint.
-if (process.env.NEON_PROXY_URL) {
-  neonConfig.fetchEndpoint = process.env.NEON_PROXY_URL
+function createDb() {
+  if (process.env.TEST_DATABASE_URL) {
+    // In test mode, use node-postgres against a plain Postgres container
+    // (no Neon HTTP proxy needed).
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { drizzle: pgDrizzle } = require("drizzle-orm/node-postgres")
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Pool } = require("pg")
+    return pgDrizzle(new Pool({ connectionString: process.env.TEST_DATABASE_URL })) as ReturnType<typeof drizzle>
+  }
+  return drizzle({ client: neon(process.env.DATABASE_URL!) })
 }
 
-const sql = neon(process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL!)
-export const db = drizzle({ client: sql })
+export const db = createDb()

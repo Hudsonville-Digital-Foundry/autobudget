@@ -11,7 +11,7 @@ export default async function BillsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Bills</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Bills</h1>
           <p className="text-sm text-muted-foreground">All recurring bills in your Bills account.</p>
         </div>
         <div className="flex gap-2">

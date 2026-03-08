@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
-import { Settings, ArrowRight } from 'lucide-react'
+import { Settings, ArrowRight, CheckCircle2, Info, ShieldCheck } from 'lucide-react'
 import { TooltipHint } from '@/components/tooltip-hint'
 import { addWeeks, addMonths } from 'date-fns'
 import type { PayrollFrequency, BillFrequency } from '@/lib/budget'
@@ -54,7 +54,7 @@ export default async function DashboardPage() {
   if (!settings) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-        <h1 className="text-2xl font-semibold">Welcome to Autobudget</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Welcome to Autobudget</h1>
         <p className="text-muted-foreground max-w-sm">
           Start by configuring your payroll schedule so we can calculate your direct deposit split.
         </p>
@@ -153,25 +153,28 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground">Your Bills account at a glance.</p>
       </div>
 
       {notifications.length > 0 && (
         <div className="space-y-2">
           {notifications.map((n, i) => (
-            <div key={i} className={`rounded-lg p-3 text-sm font-medium ${
+            <div key={i} className={`rounded-lg p-3 text-sm font-medium flex items-start gap-2 ${
               n.type === 'success'
                 ? 'bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/20 dark:text-green-400 dark:border-green-900'
                 : 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900'
             }`}>
+              {n.type === 'success'
+                ? <CheckCircle2 className="size-4 mt-0.5 shrink-0" />
+                : <Info className="size-4 mt-0.5 shrink-0" />}
               {n.message}
             </div>
           ))}
         </div>
       )}
 
-      <Card className="border-primary/20 bg-primary/5">
+      <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 border-t-2 border-t-primary">
         <CardHeader>
           <CardDescription className="flex items-center">
             Recommended direct deposit to Bills account
@@ -181,7 +184,7 @@ export default async function DashboardPage() {
               plus your buffer contribution.
             </TooltipHint>
           </CardDescription>
-          <CardTitle className="text-4xl font-mono font-bold text-primary">
+          <CardTitle className="text-4xl font-financial font-bold text-primary">
             ${ddAmount.toFixed(2)}
             <span className="text-lg font-normal text-muted-foreground ml-2">
               per {PERIODS_LABEL[settings.frequency]}
@@ -196,10 +199,10 @@ export default async function DashboardPage() {
       </Card>
 
       {spendingMoney !== null && (
-        <Card>
+        <Card className="bg-muted/30">
           <CardHeader>
             <CardDescription>Estimated spending money per {PERIODS_LABEL[settings.frequency]}</CardDescription>
-            <CardTitle className="text-2xl font-mono font-semibold">
+            <CardTitle className="text-2xl font-financial font-semibold">
               ${spendingMoney.toFixed(2)}
             </CardTitle>
           </CardHeader>
@@ -218,7 +221,7 @@ export default async function DashboardPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-1">
-            <p className="font-mono text-xl font-semibold">
+            <p className="font-financial text-xl font-semibold">
               ${forecastedDDAmount.toFixed(2)}{' '}
               <span className="text-sm font-normal text-muted-foreground">
                 / {PERIODS_LABEL[settings.frequency]}
@@ -247,14 +250,14 @@ export default async function DashboardPage() {
             ) : (
               <ul className="space-y-3">
                 {upcoming.map(bill => (
-                  <li key={`${bill.id}-${bill.dueDate.toISOString()}`} className="flex items-center justify-between text-sm">
+                  <li key={`${bill.id}-${bill.dueDate.toISOString()}`} className="flex items-center justify-between text-sm py-2 -mx-2 px-2 rounded-sm hover:bg-muted/50 transition-colors">
                     <div>
                       <p className="font-medium">{bill.name}</p>
                       <p className="text-muted-foreground">
                         Due {bill.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                       </p>
                     </div>
-                    <span className="font-mono font-medium">${bill.amount.toFixed(2)}</span>
+                    <span className="font-financial font-medium">${bill.amount.toFixed(2)}</span>
                   </li>
                 ))}
               </ul>
@@ -313,7 +316,13 @@ export default async function DashboardPage() {
         ) : (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <p className="text-sm text-muted-foreground">No buffer goal set.</p>
+              <div className="size-12 rounded-full bg-muted flex items-center justify-center">
+                <ShieldCheck className="size-6 text-muted-foreground" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">No buffer goal set</p>
+                <p className="text-xs text-muted-foreground">Build a safety cushion for your Bills account.</p>
+              </div>
               <Button variant="outline" size="sm" asChild>
                 <Link href="/app/settings">Set Up Buffer</Link>
               </Button>

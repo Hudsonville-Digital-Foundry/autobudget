@@ -3,9 +3,9 @@ import React from 'react'
 import { BillForm } from '../../src/components/bill-form'
 // Provide a minimal AppRouterContext so useRouter() doesn't throw
 // "invariant expected app router to be mounted" in component tests.
-import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { AppRouterContext, type AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 
-const mockRouter = {
+const mockRouter: AppRouterInstance = {
   back: () => {},
   forward: () => {},
   push: () => {},
@@ -16,7 +16,7 @@ const mockRouter = {
 
 function mountWithRouter(component: React.ReactNode) {
   cy.mount(
-    <AppRouterContext.Provider value={mockRouter as any}>
+    <AppRouterContext.Provider value={mockRouter}>
       {component}
     </AppRouterContext.Provider>
   )
@@ -112,10 +112,10 @@ describe('BillForm', () => {
     // Use a router mock where push is a stub so we can verify navigation
     // doesn't blow up (the component calls router.push after onSubmit resolves)
     const pushSpy = cy.stub().as('routerPush')
-    const routerWithSpy = { ...mockRouter, push: pushSpy }
+    const routerWithSpy: AppRouterInstance = { ...mockRouter, push: pushSpy }
 
     cy.mount(
-      <AppRouterContext.Provider value={routerWithSpy as any}>
+      <AppRouterContext.Provider value={routerWithSpy}>
         <BillForm
           onSubmit={async (data) => { onSubmit(data) }}
           submitLabel="Add Bill"

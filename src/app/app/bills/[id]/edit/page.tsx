@@ -54,7 +54,7 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
       </div>
 
       {avg !== null && Math.abs(avg - Number(definedBill.amount)) > 1 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20 p-3 text-sm text-amber-700 dark:text-amber-400">
+        <div className="rounded-sm bg-primary/10 p-3 text-sm text-primary">
           Rolling 6-month average: <span className="font-financial font-semibold">${avg.toFixed(2)}</span> — consider updating your bill amount.
         </div>
       )}

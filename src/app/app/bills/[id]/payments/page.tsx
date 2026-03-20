@@ -28,11 +28,11 @@ export default async function PaymentHistoryPage({ params }: { params: Promise<{
       </div>
 
       {payments.length >= 1 && (
-        <div className="rounded-lg border p-4 space-y-1">
+        <div className="rounded-sm bg-card p-4 space-y-1">
           <p className="text-sm font-medium">Rolling 6-month average</p>
           <p className="text-2xl font-financial font-semibold">${avg.toFixed(2)}</p>
           {payments.length >= 3 && Math.abs(avg - Number(bill.amount)) > 1 && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-primary">
               Your bill is set to ${Number(bill.amount).toFixed(2)} — consider updating it to match the average.
             </p>
           )}
@@ -63,9 +63,9 @@ export default async function PaymentHistoryPage({ params }: { params: Promise<{
       {payments.length > 0 ? (
         <div className="space-y-2">
           <h2 className="text-base font-semibold">History</h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="space-y-1 rounded-sm">
             {[...payments].reverse().map(p => (
-              <li key={p.id} className="flex items-center justify-between px-4 py-3 text-sm">
+              <li key={p.id} className="flex items-center justify-between px-4 py-3 text-sm rounded-sm hover:bg-surface-bright transition-colors">
                 <span className="text-muted-foreground">
                   {new Date(p.paidDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
                 </span>

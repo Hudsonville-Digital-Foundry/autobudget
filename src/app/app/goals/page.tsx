@@ -14,7 +14,7 @@ export default async function GoalsPage() {
     : 'paycheck'
 
   return (
-    <div className="space-y-6 max-w-lg">
+    <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Savings Goals</h1>
         <p className="text-sm text-muted-foreground">
@@ -23,7 +23,7 @@ export default async function GoalsPage() {
       </div>
 
       {goals.length > 0 && (
-        <div className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-6">
           {goals.map(goal => {
             const current = Number(goal.currentBalance)
             const target = Number(goal.targetAmount)
@@ -102,7 +102,7 @@ export default async function GoalsPage() {
         </div>
       )}
 
-      <Card className="border-dashed">
+      <Card className="bg-accent">
         <CardHeader>
           <CardTitle className="text-base">Add a Savings Goal</CardTitle>
         </CardHeader>

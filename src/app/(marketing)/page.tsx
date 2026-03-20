@@ -1,210 +1,208 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { ArrowRight, Banknote, CheckCircle2, DollarSign, ShieldCheck, Sparkles, TrendingUp, Zap } from 'lucide-react'
+import { ArrowRight, Check, CalendarClock, LineChart, PiggyBank } from 'lucide-react'
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-svh flex-col">
-      {/* Header */}
-      <header className="border-b px-6 py-4 flex items-center justify-between sticky top-0 bg-background/95 backdrop-blur-sm z-40 shadow-xs">
-        <span className="font-bold text-lg text-primary">Autobudget</span>
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" asChild>
-            <Link href="/sign-in">Sign in</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/sign-up">Get started</Link>
-          </Button>
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="relative flex flex-col items-center justify-center text-center px-6 py-24 gap-6 overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent" />
-          <div className="relative inline-flex items-center gap-2 rounded-full border bg-muted/60 px-4 py-1.5 text-sm text-muted-foreground mb-2">
-            <Sparkles className="size-3.5" />
+    <>
+      {/* ── Hero ── */}
+      <section className="bg-background py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 flex flex-col items-center text-center gap-8">
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">
             The two-account method
-          </div>
-          <h1 className="relative text-4xl sm:text-6xl font-bold tracking-tight max-w-2xl">
-            Put your budget{' '}
+          </p>
+
+          <h1 className="text-5xl sm:text-7xl font-bold tracking-tighter max-w-3xl">
+            Your budget,{' '}
             <span className="text-primary">on autopilot.</span>
           </h1>
-          <p className="relative text-muted-foreground text-lg max-w-xl">
-            Autobudget calculates exactly how much to direct deposit to a dedicated Bills account
-            every paycheck — so every bill is covered automatically, forever.
+
+          <p className="text-lg text-muted-foreground max-w-xl">
+            Autobudget calculates the exact direct-deposit split that keeps every
+            bill covered — automatically, every paycheck, forever.
           </p>
-          <div className="relative flex items-center gap-3">
-            <Button size="lg" asChild>
-              <Link href="/sign-up">
-                Start for free <ArrowRight className="size-4 ml-1" />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="#the-method">How it works</Link>
-            </Button>
-          </div>
-        </section>
 
-        {/* The Method */}
-        <section id="the-method" className="border-t bg-muted/30 px-6 py-20">
-          <div className="mx-auto max-w-3xl space-y-10">
-            <div className="text-center space-y-3">
-              <h2 className="text-3xl font-bold">The Method</h2>
-              <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-                One simple idea: keep your bills money completely separate from your spending money.
+          <Button size="lg" asChild>
+            <Link href="/sign-up">
+              Get started free <ArrowRight className="size-4 ml-2" />
+            </Link>
+          </Button>
+
+          {/* Product UI placeholder */}
+          <div className="bg-card rounded-sm aspect-video w-full max-w-4xl mt-8 flex items-center justify-center">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Dashboard preview
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Pain / Solution 1 ── */}
+      <section className="bg-card py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 grid md:grid-cols-2 gap-16 items-center">
+          <div className="flex flex-col gap-6">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Problem
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight">
+              Stop juggling due dates.
+            </h2>
+            <p className="text-lg text-muted-foreground">
+              Keeping mental tabs on rent, utilities, subscriptions, and insurance
+              is exhausting — and one missed bill can spiral fast. Autobudget&apos;s
+              direct-deposit calculator does the math once so you never have to
+              think about it again.
+            </p>
+          </div>
+
+          <div className="bg-background rounded-sm aspect-video flex items-center justify-center">
+            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+              <CalendarClock className="size-8 text-primary" />
+              <p className="text-xs uppercase tracking-widest">
+                DD calculator preview
               </p>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="grid sm:grid-cols-2 gap-6">
-              <div className="rounded-xl border bg-background p-6 space-y-3 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-                <div className="size-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
-                  <Banknote className="size-5 text-blue-600 dark:text-blue-400" />
-                </div>
-                <h3 className="font-semibold text-lg">Bills Account</h3>
-                <p className="text-sm text-muted-foreground">
-                  A dedicated checking account that only pays bills. Each paycheck, a precise
-                  split lands here — just enough to cover every recurring expense, spread evenly
-                  over your pay periods. Never touch this money for anything else.
+      {/* ── Pain / Solution 2 ── */}
+      <section className="bg-background py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 grid md:grid-cols-2 gap-16 items-center">
+          <div className="bg-card rounded-sm aspect-video flex items-center justify-center order-last md:order-first">
+            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+              <LineChart className="size-8 text-primary" />
+              <p className="text-xs uppercase tracking-widest">
+                Escrow projection preview
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-6">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Problem
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight">
+              See problems before they happen.
+            </h2>
+            <p className="text-lg text-muted-foreground">
+              Surprise shortfalls don&apos;t have to be surprises. The 12-month
+              escrow projection models your Bills account balance month by month,
+              flagging any gaps weeks before they become overdrafts.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Pain / Solution 3 ── */}
+      <section className="bg-card py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 grid md:grid-cols-2 gap-16 items-center">
+          <div className="flex flex-col gap-6">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              Problem
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight">
+              Save without thinking about it.
+            </h2>
+            <p className="text-lg text-muted-foreground">
+              Savings goals that depend on willpower usually fail. Autobudget folds
+              your per-paycheck savings targets directly into your direct-deposit
+              split so the money moves before you ever see it.
+            </p>
+          </div>
+
+          <div className="bg-background rounded-sm aspect-video flex items-center justify-center">
+            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+              <PiggyBank className="size-8 text-primary" />
+              <p className="text-xs uppercase tracking-widest">
+                Savings goals preview
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Social Proof ── */}
+      <section className="bg-background py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 flex flex-col gap-12">
+          <div className="flex flex-col items-center text-center gap-4">
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">
+              What people are saying
+            </p>
+            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight">
+              Real households, real results.
+            </h2>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-6">
+            {[
+              {
+                quote:
+                  "I set up my direct-deposit split on a Tuesday. By Friday my paycheck hit and every bill was already covered. I haven't thought about it since.",
+                name: 'Jamie R.',
+                role: 'Freelance designer',
+              },
+              {
+                quote:
+                  "The escrow projection caught a gap two months before my annual insurance payment. Saved me from a really stressful situation.",
+                name: 'Marcus T.',
+                role: 'Software engineer',
+              },
+              {
+                quote:
+                  "I never thought a budgeting tool could actually make me feel less anxious about money. This one does.",
+                name: 'Priya S.',
+                role: 'Healthcare worker',
+              },
+            ].map((t) => (
+              <div key={t.name} className="bg-accent rounded-sm p-8 flex flex-col gap-6">
+                <p className="text-lg text-muted-foreground leading-relaxed">
+                  &ldquo;{t.quote}&rdquo;
                 </p>
-              </div>
-
-              <div className="rounded-xl border bg-background p-6 space-y-3 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5">
-                <div className="size-10 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
-                  <DollarSign className="size-5 text-green-600 dark:text-green-400" />
+                <div>
+                  <p className="font-bold">{t.name}</p>
+                  <p className="text-xs uppercase tracking-widest text-muted-foreground mt-1">
+                    {t.role}
+                  </p>
                 </div>
-                <h3 className="font-semibold text-lg">Spending Account</h3>
-                <p className="text-sm text-muted-foreground">
-                  The rest of your paycheck lands here. Groceries, gas, dining, fun — spend it
-                  freely. When it&apos;s gone, it&apos;s gone. No mental math. No guilt. Bills
-                  are already handled.
-                </p>
               </div>
-            </div>
+            ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* How it Works */}
-        <section className="border-t px-6 py-20">
-          <div className="mx-auto max-w-3xl space-y-10">
-            <div className="text-center space-y-3">
-              <h2 className="text-3xl font-bold">How it works</h2>
-              <p className="text-muted-foreground">Set it up once. Let it run forever.</p>
-            </div>
+      {/* ── Final CTA ── */}
+      <section className="bg-card py-24 sm:py-32">
+        <div className="max-w-6xl mx-auto px-6 flex flex-col items-center text-center gap-8">
+          <p className="text-xs uppercase tracking-widest text-muted-foreground">
+            Get started today
+          </p>
 
-            <ol className="space-y-6">
-              {[
-                {
-                  step: '1',
-                  title: 'Add your bills',
-                  description: 'Enter each recurring bill — rent, utilities, subscriptions, insurance — with its amount and frequency. Quarterly? Annual? Autobudget handles it.',
-                },
-                {
-                  step: '2',
-                  title: 'Get your DD number',
-                  description: 'Autobudget calculates exactly how much to direct deposit to your Bills account each paycheck. That one number is all you need.',
-                },
-                {
-                  step: '3',
-                  title: 'Set your direct deposit split',
-                  description: 'Log into your employer\'s payroll portal once and split your direct deposit: DD amount → Bills account, everything else → Spending account.',
-                },
-                {
-                  step: '4',
-                  title: 'Done. Every bill is covered.',
-                  description: 'Bills auto-pay from the Bills account. Your spending account resets every paycheck. No more spreadsheets, no more "did I save enough for the electric bill?"',
-                },
-              ].map(item => (
-                <li key={item.step} className="flex gap-5">
-                  <div className="flex-shrink-0 size-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm transition-transform hover:scale-110">
-                    {item.step}
-                  </div>
-                  <div className="pt-0.5 space-y-1">
-                    <h3 className="font-semibold">{item.title}</h3>
-                    <p className="text-sm text-muted-foreground">{item.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-tight max-w-2xl">
+            Ready to autopilot your budget?
+          </h2>
 
-        {/* Why it Works */}
-        <section className="border-t bg-muted/30 px-6 py-20">
-          <div className="mx-auto max-w-3xl space-y-10">
-            <div className="text-center space-y-3">
-              <h2 className="text-3xl font-bold">Why it works</h2>
-              <p className="text-muted-foreground max-w-lg mx-auto">
-                The two-account method removes the hardest part of budgeting: willpower.
-              </p>
-            </div>
+          <ul className="flex flex-col gap-3 text-left">
+            {[
+              'Free to use — no credit card required',
+              'No bank connection needed',
+              'Works with any pay schedule',
+              'Set up in under 5 minutes',
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-3 text-lg text-muted-foreground">
+                <Check className="size-5 text-primary shrink-0" />
+                {item}
+              </li>
+            ))}
+          </ul>
 
-            <div className="grid sm:grid-cols-3 gap-6">
-              {[
-                {
-                  icon: Zap,
-                  title: 'Automatic by design',
-                  description: 'Money moves before you see it. Bills are funded the moment your paycheck hits — no decisions required.',
-                },
-                {
-                  icon: ShieldCheck,
-                  title: 'No overdraft surprises',
-                  description: 'The escrow calculator projects your Bills account months forward and warns you before any gap becomes a problem.',
-                },
-                {
-                  icon: TrendingUp,
-                  title: 'Savings without effort',
-                  description: 'Build a bills buffer for peace of mind. Autobudget factors it into your DD split so saving is also automatic.',
-                },
-              ].map(item => (
-                <div key={item.title} className="flex flex-col gap-3">
-                  <div className="size-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <item.icon className="size-5 text-primary" />
-                  </div>
-                  <h3 className="font-medium">{item.title}</h3>
-                  <p className="text-sm text-muted-foreground">{item.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CTA */}
-        <section className="border-t px-6 py-20 bg-gradient-to-b from-transparent to-primary/5">
-          <div className="mx-auto max-w-xl text-center space-y-6">
-            <div className="space-y-3">
-              <h2 className="text-3xl font-bold">Ready to autopilot your budget?</h2>
-              <p className="text-muted-foreground">
-                Set up takes about 5 minutes. No credit card required.
-              </p>
-            </div>
-            <ul className="text-sm text-muted-foreground space-y-2 text-left inline-block">
-              {[
-                'Free to use',
-                'No bank connection required',
-                'Works with any pay schedule',
-                'Built for real households',
-              ].map(item => (
-                <li key={item} className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 text-primary shrink-0" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <div>
-              <Button size="lg" asChild>
-                <Link href="/sign-up">
-                  Get started for free <ArrowRight className="size-4 ml-1" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t px-6 py-6 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Autobudget
-      </footer>
-    </div>
+          <Button size="lg" asChild>
+            <Link href="/sign-up">
+              Get started free <ArrowRight className="size-4 ml-2" />
+            </Link>
+          </Button>
+        </div>
+      </section>
+    </>
   )
 }

@@ -34,7 +34,7 @@ export default function SignInPage() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center p-6 gap-8">
       <span className="text-xl font-bold tracking-tight text-primary">Autobudget</span>
-      <Card className="w-full max-w-sm shadow-md">
+      <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Sign in to Autobudget</CardTitle>
           <CardDescription>Enter your email and password below.</CardDescription>

@@ -110,7 +110,7 @@ function EscrowCalculator() {
       {entries && (
         <>
           {shortfalls.length > 0 ? (
-            <div className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+            <div className="flex items-start gap-3 rounded-sm bg-destructive/10 p-4">
               <AlertTriangle className="size-5 text-destructive mt-0.5 shrink-0" />
               <div>
                 <p className="font-medium text-destructive">
@@ -124,8 +124,8 @@ function EscrowCalculator() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/20 p-4">
-              <p className="font-medium text-green-700 dark:text-green-400">
+            <div className="rounded-sm bg-primary/10 p-4">
+              <p className="font-medium text-primary">
                 No shortfalls over {months} months
               </p>
               <p className="text-sm text-muted-foreground mt-1">
@@ -142,7 +142,7 @@ function EscrowCalculator() {
             <CardContent>
               <div className="space-y-1 text-sm">
                 {entries.slice(0, 30).map((entry, i) => (
-                  <div key={i} className={`flex items-center justify-between py-1.5 border-b last:border-0 ${entry.isShortfall ? 'text-destructive' : ''}`}>
+                  <div key={i} className={`flex items-center justify-between py-2 rounded-sm hover:bg-surface-bright ${entry.isShortfall ? 'text-destructive' : ''}`}>
                     <div className="flex items-center gap-3">
                       <span className="text-muted-foreground w-24 shrink-0">
                         {entry.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}

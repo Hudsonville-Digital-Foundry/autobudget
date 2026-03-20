@@ -160,10 +160,10 @@ export default async function DashboardPage() {
       {notifications.length > 0 && (
         <div className="space-y-2">
           {notifications.map((n, i) => (
-            <div key={i} className={`rounded-lg p-3 text-sm font-medium flex items-start gap-2 ${
+            <div key={i} className={`rounded-sm p-3 text-sm font-medium flex items-start gap-2 ${
               n.type === 'success'
-                ? 'bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/20 dark:text-green-400 dark:border-green-900'
-                : 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900'
+                ? 'bg-primary/10 text-primary'
+                : 'bg-accent text-muted-foreground'
             }`}>
               {n.type === 'success'
                 ? <CheckCircle2 className="size-4 mt-0.5 shrink-0" />
@@ -174,7 +174,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 border-t-2 border-t-primary">
+      <Card className="bg-card">
         <CardHeader>
           <CardDescription className="flex items-center">
             Recommended direct deposit to Bills account
@@ -199,7 +199,7 @@ export default async function DashboardPage() {
       </Card>
 
       {spendingMoney !== null && (
-        <Card className="bg-muted/30">
+        <Card className="bg-card">
           <CardHeader>
             <CardDescription>Estimated spending money per {PERIODS_LABEL[settings.frequency]}</CardDescription>
             <CardTitle className="text-2xl font-financial font-semibold">
@@ -213,9 +213,9 @@ export default async function DashboardPage() {
       )}
 
       {forecastedDDAmount !== null && (
-        <Card className="border-dashed border-blue-300 dark:border-blue-700">
+        <Card className="bg-accent">
           <CardHeader>
-            <CardTitle className="text-base text-blue-700 dark:text-blue-400">Forecasting Mode</CardTitle>
+            <CardTitle className="text-base text-muted-foreground">Forecasting Mode</CardTitle>
             <CardDescription>
               {draftBills.length} draft bill{draftBills.length !== 1 ? 's' : ''} — what-if scenario
             </CardDescription>
@@ -250,7 +250,7 @@ export default async function DashboardPage() {
             ) : (
               <ul className="space-y-3">
                 {upcoming.map(bill => (
-                  <li key={`${bill.id}-${bill.dueDate.toISOString()}`} className="flex items-center justify-between text-sm py-2 -mx-2 px-2 rounded-sm hover:bg-muted/50 transition-colors">
+                  <li key={`${bill.id}-${bill.dueDate.toISOString()}`} className="flex items-center justify-between text-sm py-2 -mx-2 px-2 rounded-sm hover:bg-surface-bright transition-colors">
                     <div>
                       <p className="font-medium">{bill.name}</p>
                       <p className="text-muted-foreground">
@@ -271,7 +271,7 @@ export default async function DashboardPage() {
         </Card>
 
         {bufferGoal ? (
-          <Card className="border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20">
+          <Card className="bg-card">
             <CardHeader>
               <div className="flex items-center gap-2">
                 <CardTitle className="text-base flex items-center gap-1">
@@ -281,7 +281,7 @@ export default async function DashboardPage() {
                     paychecks don&apos;t overdraw your Bills account. Aim for 1–3 months of bills.
                   </TooltipHint>
                 </CardTitle>
-                <Badge variant="outline" className="text-amber-700 border-amber-300 dark:text-amber-400">
+                <Badge variant="outline">
                   Sinking Fund
                 </Badge>
               </div>
@@ -307,14 +307,14 @@ export default async function DashboardPage() {
                 </p>
               )}
               {bufferProgress >= 100 && (
-                <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                <p className="text-sm font-medium text-primary">
                   Buffer goal reached!
                 </p>
               )}
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-dashed">
+          <Card className="bg-accent">
             <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
               <div className="size-12 rounded-full bg-muted flex items-center justify-center">
                 <ShieldCheck className="size-6 text-muted-foreground" />

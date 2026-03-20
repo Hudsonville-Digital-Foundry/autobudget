@@ -162,7 +162,7 @@ export function BillForm({ defaultValues, onSubmit, submitLabel }: Props) {
                 frequency === 'semi-annual' ? 'Semi-annual bills occur 2 times per year' :
                 'Annual bills occur once per year'
               return (
-                <p className="text-sm text-amber-600 dark:text-amber-400">
+                <p className="text-sm text-muted-foreground">
                   {label}. You have {selectedMonths.length} selected.
                 </p>
               )

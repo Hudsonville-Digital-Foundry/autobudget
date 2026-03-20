@@ -9,6 +9,11 @@ import {
   Check,
 } from 'lucide-react'
 
+export const metadata = {
+  title: 'The Two-Account Method — Autobudget',
+  description: 'Learn how splitting your paycheck into two accounts eliminates overdrafts and makes budgeting effortless.',
+}
+
 export default function MethodPage() {
   return (
     <>

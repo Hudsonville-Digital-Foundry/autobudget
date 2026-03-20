@@ -2,6 +2,11 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ArrowRight, Check, CalendarClock, LineChart, PiggyBank } from 'lucide-react'
 
+export const metadata = {
+  title: 'Autobudget — Put your budget on autopilot',
+  description: 'Never worry about bills again. Autobudget calculates your perfect direct deposit split so every bill is covered automatically.',
+}
+
 export default function LandingPage() {
   return (
     <>

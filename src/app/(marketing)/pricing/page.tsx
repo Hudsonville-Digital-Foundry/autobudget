@@ -55,6 +55,11 @@ const faqs = [
   },
 ]
 
+export const metadata = {
+  title: 'Pricing — Autobudget',
+  description: 'Start budgeting for free. Premium features coming soon.',
+}
+
 export default function PricingPage() {
   return (
     <>

@@ -48,17 +48,47 @@ export type ProjectionEntry = {
   isShortfall: boolean
 }
 
+export function rollForwardPayDate(
+  anchor: Date,
+  frequency: PayrollFrequency,
+  today: Date = new Date()
+): Date {
+  let date = new Date(anchor)
+  while (date < today) {
+    switch (frequency) {
+      case "weekly":
+        date = addWeeks(date, 1)
+        break
+      case "bi-weekly":
+        date = addWeeks(date, 2)
+        break
+      case "semi-monthly":
+        date =
+          date.getUTCDate() < 15
+            ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 15))
+            : new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
+        break
+      case "monthly":
+        date = addMonths(date, 1)
+        break
+    }
+  }
+  return date
+}
+
 export function projectBalance(
   startingBalance: number,
   bills: FullBillInput[],
   payrollFrequency: PayrollFrequency,
   nextPayDate: Date,
   ddAmount: number,
-  months: number = 12
+  months: number = 12,
+  today: Date = new Date()
 ): ProjectionEntry[] {
-  const endDate = addMonths(nextPayDate, months)
+  const effectiveStart = rollForwardPayDate(nextPayDate, payrollFrequency, today)
+  const endDate = addMonths(effectiveStart, months)
 
-  const deposits = generatePayDates(nextPayDate, payrollFrequency, endDate).map(
+  const deposits = generatePayDates(effectiveStart, payrollFrequency, endDate).map(
     (date) => ({
       date,
       type: "deposit" as const,
@@ -70,7 +100,7 @@ export function projectBalance(
   const billEvents = bills
     .filter((b) => b.isActive)
     .flatMap((bill) => {
-      return generateBillDates(bill, nextPayDate, endDate).map((date) => ({
+      return generateBillDates(bill, effectiveStart, endDate).map((date) => ({
         date,
         type: "bill" as const,
         description: bill.name,

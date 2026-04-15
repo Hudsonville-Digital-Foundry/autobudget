@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, rollingAverage, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, rollingAverage, rollForwardPayDate, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
 
 describe('rollingAverage', () => {
   it('returns average of all values when count <= periods', () => {
@@ -257,5 +257,40 @@ describe('projectBalance', () => {
     // $5000 start, plenty of runway
     const entries = projectBalance(5000, bills, 'bi-weekly', nextPayDate, 500, 1)
     expect(entries.some(e => e.isShortfall)).toBe(false)
+  })
+
+  it('rolls stale nextPayDate forward past today before projecting', () => {
+    // Stored anchor is in the past; projection must start at the next occurrence >= today.
+    const today = new Date('2026-04-14')
+    const staleAnchor = new Date('2026-03-12')
+    const entries = projectBalance(1000, bills, 'bi-weekly', staleAnchor, 500, 1, today)
+    const firstDeposit = entries.find(e => e.type === 'deposit')
+    expect(firstDeposit).toBeDefined()
+    expect(firstDeposit!.date.getTime()).toBeGreaterThanOrEqual(today.getTime())
+  })
+})
+
+describe('rollForwardPayDate', () => {
+  it('returns anchor unchanged when anchor is today or future', () => {
+    const today = new Date('2026-04-14')
+    const anchor = new Date('2026-04-20')
+    expect(rollForwardPayDate(anchor, 'bi-weekly', today).getTime()).toBe(anchor.getTime())
+  })
+
+  it('advances bi-weekly past today', () => {
+    const today = new Date('2026-04-14')
+    const anchor = new Date('2026-03-12')
+    const result = rollForwardPayDate(anchor, 'bi-weekly', today)
+    // 3/12 → 3/26 → 4/9 → 4/23 (first >= 4/14)
+    expect(result.toISOString().slice(0, 10)).toBe('2026-04-23')
+  })
+
+  it('advances monthly past today', () => {
+    const today = new Date(Date.UTC(2026, 3, 14))
+    const anchor = new Date(Date.UTC(2026, 0, 5))
+    const result = rollForwardPayDate(anchor, 'monthly', today)
+    expect(result.getTime()).toBeGreaterThanOrEqual(today.getTime())
+    // First >= Apr 14 when anchored on the 5th is May 5.
+    expect(result.getUTCMonth()).toBe(4)
   })
 })

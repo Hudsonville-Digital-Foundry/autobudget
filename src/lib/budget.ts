@@ -85,10 +85,10 @@ export function projectBalance(
   months: number = 12,
   today: Date = new Date()
 ): ProjectionEntry[] {
-  const effectiveStart = rollForwardPayDate(nextPayDate, payrollFrequency, today)
-  const endDate = addMonths(effectiveStart, months)
+  const effectivePayStart = rollForwardPayDate(nextPayDate, payrollFrequency, today)
+  const endDate = addMonths(effectivePayStart, months)
 
-  const deposits = generatePayDates(effectiveStart, payrollFrequency, endDate).map(
+  const deposits = generatePayDates(effectivePayStart, payrollFrequency, endDate).map(
     (date) => ({
       date,
       type: "deposit" as const,
@@ -100,7 +100,7 @@ export function projectBalance(
   const billEvents = bills
     .filter((b) => b.isActive)
     .flatMap((bill) => {
-      return generateBillDates(bill, effectiveStart, endDate).map((date) => ({
+      return generateBillDates(bill, today, endDate).map((date) => ({
         date,
         type: "bill" as const,
         description: bill.name,
@@ -312,6 +312,24 @@ function getNextDueDate(bill: FullBillInput, today: Date): Date | null {
   }
 
   return null
+}
+
+export function calculateTrueBuffer(
+  currentBalance: number,
+  bills: FullBillInput[],
+  payrollFrequency: PayrollFrequency,
+  nextPayDate: Date,
+  ddAmount: number,
+  today: Date = new Date(),
+  months: number = 12
+): { trueBuffer: number; earmarked: number } {
+  const entries = projectBalance(currentBalance, bills, payrollFrequency, nextPayDate, ddAmount, months, today)
+  if (entries.length === 0) {
+    return { trueBuffer: currentBalance, earmarked: 0 }
+  }
+  const minBalance = Math.min(currentBalance, ...entries.map(e => e.balance))
+  const trueBuffer = Math.max(0, minBalance)
+  return { trueBuffer, earmarked: currentBalance - trueBuffer }
 }
 
 export function calculateDDAmount(

@@ -3,7 +3,7 @@ import { getUserBills } from '@/app/actions/bills'
 import { getPayrollSettings } from '@/app/actions/payroll'
 import { getBufferGoal } from '@/app/actions/buffer'
 import { getGoals } from '@/app/actions/savings-goals'
-import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD } from '@/lib/budget'
+import { calculateDDAmount, getUpcomingBills, calculateMonthlyTotal, calculateTrueBuffer, roundUpDD } from '@/lib/budget'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -124,8 +124,11 @@ export default async function DashboardPage() {
 
   const now = new Date()
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  const accruedEscrow = calculateAccruedEscrow(fullBillInputs, today)
-  const trueBufferBalance = Math.max(0, bufferCurrentBalance - accruedEscrow)
+  const nextPayDate = new Date(settings.nextPayDate)
+  const { trueBuffer: trueBufferBalance, earmarked } = calculateTrueBuffer(
+    bufferCurrentBalance, fullBillInputs, settings.frequency as PayrollFrequency,
+    nextPayDate, ddAmount, today
+  )
 
   const bufferProgress = bufferGoalAmount > 0
     ? Math.min((trueBufferBalance / bufferGoalAmount) * 100, 100)
@@ -295,8 +298,8 @@ export default async function DashboardPage() {
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">
                   ${trueBufferBalance.toFixed(2)} saved
-                  {accruedEscrow >= 0.01 && (
-                    <span className="text-xs ml-1">(after ${accruedEscrow.toFixed(2)} earmarked for bills)</span>
+                  {earmarked >= 0.01 && (
+                    <span className="text-xs ml-1">(${earmarked.toFixed(2)} earmarked for bills)</span>
                   )}
                 </span>
                 <span className="font-medium">{Math.round(bufferProgress)}%</span>

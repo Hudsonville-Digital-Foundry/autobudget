@@ -20,6 +20,7 @@ function EscrowCalculator() {
   const [months, setMonths] = useState('12')
   const [overrideDD, setOverrideDD] = useState('')
   const [entries, setEntries] = useState<ProjectionEntry[] | null>(null)
+  const [calculatedMonths, setCalculatedMonths] = useState('')
   const [loading, setLoading] = useState(false)
 
   async function handleCalculate() {
@@ -65,6 +66,7 @@ function EscrowCalculator() {
     )
 
     setEntries(result)
+    setCalculatedMonths(months)
     setLoading(false)
   }
 
@@ -126,7 +128,7 @@ function EscrowCalculator() {
           ) : (
             <div className="rounded-sm bg-primary/10 p-4">
               <p className="font-medium text-primary">
-                No shortfalls over {months} months
+                No shortfalls over {calculatedMonths} months
               </p>
               <p className="text-sm text-muted-foreground mt-1">
                 Your Bills account stays positive throughout the projection period.

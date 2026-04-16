@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, roundUpDD, rollingAverage, rollForwardPayDate, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
+import { getAnnualAmount, calculateDDAmount, getUpcomingBills, projectBalance, calculateMonthlyTotal, calculateAccruedEscrow, calculateTrueBuffer, roundUpDD, rollingAverage, rollForwardPayDate, BILL_PERIODS_PER_YEAR, BillFrequency, FullBillInput } from './budget'
 
 describe('rollingAverage', () => {
   it('returns average of all values when count <= periods', () => {
@@ -194,6 +194,39 @@ describe('calculateAccruedEscrow', () => {
     const escrow = calculateAccruedEscrow(bills, today)
     // Should be the full $300 since it's due right now
     expect(escrow).toBeCloseTo(300, 0)
+  })
+})
+
+describe('calculateTrueBuffer', () => {
+  const bills: FullBillInput[] = [
+    { id: '1', name: 'Rent', amount: 1000, frequency: 'monthly', dueDay: 1, dueMonths: null, isActive: true },
+  ]
+
+  it('returns minimum projected balance as true buffer', () => {
+    // $1500 balance, $1000 rent on 1st, $500 bi-weekly deposits
+    // Today Jan 28, next pay Feb 6 — rent hits Feb 1 before next deposit
+    // Feb 1: -1000 → 500, Feb 6: +500 → 1000, ... min = 500
+    const today = new Date(Date.UTC(2026, 0, 28))
+    const nextPayDate = new Date(Date.UTC(2026, 1, 6))
+    const result = calculateTrueBuffer(1500, bills, 'bi-weekly', nextPayDate, 500, today)
+    expect(result.trueBuffer).toBe(500)
+    expect(result.earmarked).toBe(1000)
+  })
+
+  it('returns 0 buffer when balance goes negative', () => {
+    const today = new Date(Date.UTC(2026, 0, 2))
+    const nextPayDate = new Date(Date.UTC(2026, 0, 15))
+    // $100 balance, $1000 rent, tiny deposits — will go negative
+    const result = calculateTrueBuffer(100, bills, 'bi-weekly', nextPayDate, 50, today)
+    expect(result.trueBuffer).toBe(0)
+  })
+
+  it('returns full balance as buffer when no bills', () => {
+    const today = new Date(Date.UTC(2026, 0, 2))
+    const nextPayDate = new Date(Date.UTC(2026, 0, 9))
+    const result = calculateTrueBuffer(500, [], 'bi-weekly', nextPayDate, 100, today)
+    expect(result.trueBuffer).toBe(500)
+    expect(result.earmarked).toBe(0)
   })
 })
 

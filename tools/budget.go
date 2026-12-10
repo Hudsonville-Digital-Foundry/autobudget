@@ -16,10 +16,12 @@ func budgetTools() []Tool {
 	return []Tool{
 		{
 			Name: "budget_status", Title: "Budget status",
-			Description: "The household's plan today: what each member moves to the bills account on their next payday (amount, and the steady " +
-				"amount once catch-up ends), the status (on_track, ahead, or short), how much short or ahead, money needed before the next " +
-				"payday, the estimated bills account balance, the date today's balance covers bills through, the cushion, and every payday " +
-				"and due date in the next 60 days with the expected balance after each. Amounts are dollars. Start here.",
+			Description: "A budget's plan today: what each member's paycheck puts into its account on their next payday (amount, the steady " +
+				"amount once catch-up ends, their direct-deposit split if they have one, and what to move by hand on top), the status " +
+				"(on_track, ahead, or short), how much short or ahead, money needed before the next payday, the estimated balance, the date " +
+				"today's balance covers bills through, the cushion, split_changes (deposit splits that no longer match the steady amount, " +
+				"to raise or lower at the employer), cards (each card's expected statement and next autopay), and every payday and due date in the next 60 days with the expected balance after " +
+				"each. Amounts are dollars. Start here; budgets_list shows every budget at once.",
 			Schema: object(map[string]any{}), Effect: Read, Run: statusTool,
 		},
 		{
@@ -64,7 +66,7 @@ func budgetTools() []Tool {
 }
 
 func statusTool(ctx context.Context, call Call) (any, error) {
-	b, plan, err := actions.PlanFor(ctx, call.User.HouseholdID)
+	b, plan, err := actions.PlanFor(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +80,7 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 		transfers = append(transfers, map[string]any{
 			"member_id": transfer.MemberID, "member": transfer.Name, "payday": transfer.Payday,
 			"amount": dollars(transfer.Amount), "steady": dollars(transfer.Steady), "catch_up_paydays": transfer.CatchUpPaydays,
+			"deposit_split": depositSplit(transfer.Deposit), "move_by_hand": dollars(max(transfer.Amount-transfer.Deposit, 0)),
 		})
 	}
 
@@ -88,7 +91,22 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 		})
 	}
 
+	advice := []map[string]any{}
+	for _, change := range plan.SplitChanges {
+		advice = append(advice, map[string]any{"member_id": change.MemberID, "member": change.Name, "split": dollars(change.Split), "steady": dollars(change.Steady)})
+	}
+
+	cards := []map[string]any{}
+	for _, card := range plan.Cards {
+		cards = append(cards, map[string]any{
+			"card_id": card.ID, "card": card.Name, "statement_closes": card.ClosesOn, "expected_statement": dollars(card.Statement),
+			"next_autopay": card.PaymentOn, "next_autopay_amount": dollars(card.Payment),
+		})
+	}
+
 	status := map[string]any{
+		"split_changes":     advice,
+		"cards":             cards,
 		"status":            plan.Status,
 		"short_by":          dollars(plan.ShortBy),
 		"ahead_by":          dollars(plan.AheadBy),
@@ -100,14 +118,14 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 		"steady_total":      dollars(plan.SteadyTotal),
 		"transfers":         transfers,
 		"next_60_days":      timeline,
-		"household":         b.Household.Name,
+		"budget":            map[string]any{"id": b.Budget.ID, "name": b.Budget.Name},
 	}
 
 	return status
 }
 
 func forecastTool(ctx context.Context, call Call) (any, error) {
-	_, plan, err := actions.PlanFor(ctx, call.User.HouseholdID)
+	_, plan, err := actions.PlanFor(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +157,7 @@ func historyTool(ctx context.Context, call Call) (any, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	query := model.Query[models.CheckIn]().WhereEq("household_id", call.User.HouseholdID)
+	query := model.Query[models.CheckIn]().WhereEq("budget_id", call.Budget.ID)
 	if input.Since != nil {
 		query = query.Where("on_date", ">=", *input.Since)
 	}
@@ -169,7 +187,7 @@ func tryChangeTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
+	b, err := actions.LoadBudget(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -178,8 +196,8 @@ func tryChangeTool(ctx context.Context, call Call) (any, error) {
 	if input.SetAside != nil {
 		base := actions.SetAsideDetails{Kind: "bill", Every: 1, Unit: "month"}
 		if input.Replaces != 0 {
-			existing, err := actions.FindSetAside(ctx, b.Household.ID, input.Replaces)
-			if err != nil {
+			existing, _, err := actions.FindSetAside(ctx, call.User, input.Replaces)
+			if err != nil || existing.BudgetID != b.Budget.ID {
 				return nil, actions.ErrNotFound
 			}
 			base = actions.DetailsOf(existing)
@@ -213,7 +231,7 @@ func recordCheckInTool(ctx context.Context, call Call) (any, error) {
 		return nil, InvalidInput("balance is required")
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
+	b, err := actions.LoadBudget(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -237,6 +255,15 @@ func transferList(transfers []budget.Transfer) []map[string]any {
 	}
 
 	return list
+}
+
+// depositSplit is a member's direct-deposit split in dollars, or nil when they move money by hand.
+func depositSplit(cents int64) any {
+	if cents == 0 {
+		return nil
+	}
+
+	return dollars(cents)
 }
 
 func dollars(cents int64) string {

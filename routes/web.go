@@ -9,7 +9,10 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"autobudget/handlers/budgets"
+	"autobudget/handlers/cards"
 	"autobudget/handlers/checkins"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/cushion"
 	"autobudget/handlers/forecast"
 	"autobudget/handlers/home"
@@ -57,6 +60,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/members/{member}", members.Update)
 		route.Delete("/members/{member}", members.Destroy)
 		route.Put("/cushion", cushion.Update)
+
+		route.Post("/budgets", budgets.Store)
+		route.Put("/budgets/{budget}", budgets.Update)
+		route.Delete("/budgets/{budget}", budgets.Destroy)
+		route.Put("/current-budget", currentbudget.Update)
+
+		route.Post("/cards", cards.Store)
+		route.Put("/cards/{card}", cards.Update)
+		route.Delete("/cards/{card}", cards.Destroy)
 
 		route.Get("/settings", settings.Show)
 		route.Post("/settings/logins", logins.Store)

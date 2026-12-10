@@ -1,12 +1,12 @@
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 
 import CheckInForm from '@/components/CheckInForm';
 import PlanSummary, { StatusBadge } from '@/components/PlanSummary';
-import { ButtonLink, PageHeader, Panel } from '@/components/ui';
+import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { dayMonth, money, shortDate, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CheckIn, Member, Plan, SetAside } from '@/types';
+import type { CheckIn, Member, Plan, SetAside, SharedProps, Status } from '@/types';
 
 interface Props {
     plan: Plan;
@@ -14,14 +14,20 @@ interface Props {
     set_asides: SetAside[];
     last_check_in: CheckIn | null;
     today: string;
+    others: { id: number; name: string; status: Status; short_by: number; ahead_by: number; needed_now: number }[];
 }
 
-export default function Home({ plan, set_asides, last_check_in, today }: Props) {
+export default function Home({ plan, set_asides, last_check_in, today, others }: Props) {
     const checkedInToday = last_check_in?.on === today;
+    const { budgets = [], current_budget } = usePage<SharedProps>().props;
+    const name = budgets.find((budget) => budget.id === current_budget)?.name;
 
     return (
         <AppLayout title="Home">
-            <PageHeader title="Your bills account" actions={<StatusBadge status={plan.status} plan={plan} />} />
+            <PageHeader
+                title={budgets.length > 1 && name ? name : 'Your bills account'}
+                actions={<StatusBadge status={plan.status} plan={plan} />}
+            />
 
             <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
                 <Panel title="Next payday">
@@ -57,6 +63,42 @@ export default function Home({ plan, set_asides, last_check_in, today }: Props) 
                     </dl>
                 </Panel>
             </div>
+
+            {plan.split_changes.length > 0 && (
+                <Panel
+                    title="Change a direct-deposit split"
+                    description="A split that matches the steady amount means nothing to catch up and nothing piling up."
+                    className="mt-6"
+                >
+                    <ul className="space-y-2 text-sm">
+                        {plan.split_changes.map((change) => (
+                            <li key={change.member_id}>
+                                {change.split < change.steady ? 'Raise' : 'Lower'} {change.name}'s split into this
+                                account from {money(change.split)} to {money(change.steady)} a paycheck.
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
+
+            {plan.cards.length > 0 && (
+                <Panel title="Credit cards" description="Paid in full from this account by autopay." className="mt-6">
+                    <ul className="divide-y">
+                        {plan.cards.map((card) => (
+                            <li key={card.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+                                <span className="min-w-0 flex-1 font-medium">{card.name}</span>
+                                <span className="tabular-nums">
+                                    Autopay {money(card.payment)} on {shortDate(card.payment_on)}
+                                </span>
+                                <span className="w-full text-muted-foreground sm:w-auto">
+                                    {money(card.statement)} expected on the statement closing{' '}
+                                    {shortDate(card.closes_on)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
 
             <Panel
                 title="Payday check-in"
@@ -110,6 +152,29 @@ export default function Home({ plan, set_asides, last_check_in, today }: Props) 
                     </Link>
                 </p>
             </Panel>
+
+            {others.length > 0 && (
+                <Panel title="Your other budgets" className="mt-6">
+                    <ul className="divide-y">
+                        {others.map((other) => (
+                            <li key={other.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+                                <span className="min-w-0 flex-1 font-medium">{other.name}</span>
+                                {other.needed_now > 0 && (
+                                    <span className="text-warning">Move {money(other.needed_now)} now</span>
+                                )}
+                                <StatusBadge status={other.status} plan={other} />
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => router.put('/current-budget', { budget_id: other.id })}
+                                >
+                                    Open
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
         </AppLayout>
     );
 }

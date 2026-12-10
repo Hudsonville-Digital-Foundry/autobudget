@@ -298,3 +298,73 @@ func TestShouldHave(t *testing.T) {
 		t.Errorf("monthly = %d, want 10200", state.Monthly)
 	}
 }
+
+func TestDepositSplits(t *testing.T) {
+	// Rent of $1,200 a month is $553.85 every two weeks.
+	run := func(deposit, balance Cents) Plan {
+		member := biweekly(1, "2027-01-08")
+		member.Deposit = deposit
+		return Calculate(Input{
+			Today:     day("2027-01-04"),
+			Members:   []Member{member},
+			SetAsides: []SetAside{monthly(1, "Rent", 120000, "2027-01-15")},
+			Balance:   balance,
+			BalanceOn: day("2027-01-04"),
+		})
+	}
+
+	t.Run("a split equal to the steady amount changes nothing", func(t *testing.T) {
+		without, with := run(0, 300000), run(55385, 300000)
+		if with.Status != without.Status || with.ShortBy != without.ShortBy || with.Transfers[0].Amount != without.Transfers[0].Amount {
+			t.Errorf("with split %+v, without %+v", with.Transfers, without.Transfers)
+		}
+		if with.Transfers[0].Deposit != 55385 || with.DepositTotal != 55385 {
+			t.Errorf("deposit = %d, total %d, want 55385", with.Transfers[0].Deposit, with.DepositTotal)
+		}
+		if len(with.SplitChanges) != 0 {
+			t.Errorf("a matching split needs no change: %+v", with.SplitChanges)
+		}
+	})
+
+	t.Run("a split that doesn't match says what it should be", func(t *testing.T) {
+		changes := run(70000, 240000).SplitChanges
+		if len(changes) != 1 || changes[0].Split != 70000 || changes[0].Steady != 55385 {
+			t.Errorf("split changes = %+v, want 700.00 to 553.85", changes)
+		}
+	})
+
+	t.Run("a split above the steady amount puts the account ahead", func(t *testing.T) {
+		plan := run(70000, 240000)
+		if plan.Status != Ahead || plan.ShortBy != 0 {
+			t.Errorf("status = %s short by %d, want ahead", plan.Status, plan.ShortBy)
+		}
+		if plan.Transfers[0].Amount != 70000 {
+			t.Errorf("next deposit = %d, want the split, 70000", plan.Transfers[0].Amount)
+		}
+	})
+
+	t.Run("a split below the steady amount needs more on top", func(t *testing.T) {
+		plan := run(30000, 240000)
+		if plan.Status != Short {
+			t.Errorf("status = %s, want short", plan.Status)
+		}
+		if next := plan.Transfers[0]; next.Amount <= next.Deposit {
+			t.Errorf("the next payday carries %d on a %d split, want catch-up on top", next.Amount, next.Deposit)
+		}
+	})
+
+	t.Run("the estimate since a check-in counts the split", func(t *testing.T) {
+		member := biweekly(1, "2027-01-08")
+		member.Deposit = 40000
+		plan := Calculate(Input{
+			Today:     day("2027-01-20"),
+			Members:   []Member{member},
+			SetAsides: []SetAside{monthly(1, "Rent", 50000, "2027-01-15")},
+			Balance:   100000,
+			BalanceOn: day("2027-01-01"),
+		})
+		if plan.EstimatedBalance != 90000 {
+			t.Errorf("estimated balance = %d, want 90000", plan.EstimatedBalance)
+		}
+	})
+}

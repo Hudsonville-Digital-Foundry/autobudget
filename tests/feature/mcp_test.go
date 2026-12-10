@@ -87,7 +87,7 @@ func TestClaudeWorksTheBudgetOverMCP(t *testing.T) {
 	c.AssertDatabaseHas("members", db.Values{"name": "Alex", "frequency": "monthly"})
 
 	call(c, token, "cushion_update", map[string]any{"amount": "300"})
-	c.AssertDatabaseHas("households", db.Values{"id": user.HouseholdID, "cushion": 30000})
+	c.AssertDatabaseHas("budgets", db.Values{"household_id": user.HouseholdID, "cushion": 30000})
 
 	bad := call(c, token, "setasides_create", map[string]any{"name": "Nope", "amount": "10", "unit": "fortnight", "next_due": "2027-01-01"})
 	if bad["isError"] != true {

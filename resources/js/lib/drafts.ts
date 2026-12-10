@@ -21,6 +21,7 @@ export interface SetAsideDraft {
     next_due: string;
     variable: boolean;
     member_id: string;
+    card_id: string;
     notes: string;
 }
 
@@ -64,6 +65,7 @@ export function blankSetAside(today: string, kind: 'bill' | 'goal' = 'bill'): Se
         next_due: today,
         variable: false,
         member_id: '',
+        card_id: '',
         notes: '',
     };
 }
@@ -78,6 +80,7 @@ export function setAsideDraft(setAside: SetAside): SetAsideDraft {
         next_due: setAside.next_due,
         variable: setAside.variable,
         member_id: setAside.member_id ? String(setAside.member_id) : '',
+        card_id: setAside.card_id ? String(setAside.card_id) : '',
         notes: setAside.notes ?? '',
     };
 }
@@ -92,6 +95,7 @@ export function setAsidePayload(draft: SetAsideDraft) {
         next_due: draft.next_due,
         variable: draft.variable,
         member_id: draft.member_id ? Number(draft.member_id) : null,
+        card_id: draft.card_id ? Number(draft.card_id) : null,
         notes: blankToNull(draft.notes),
     };
 }

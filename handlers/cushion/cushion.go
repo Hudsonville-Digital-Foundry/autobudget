@@ -1,16 +1,15 @@
-// Package cushion sets the extra kept in the bills account.
+// Package cushion sets the extra kept in the current budget's account.
 package cushion
 
 import (
-	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
-	"autobudget/models"
 )
 
 // Form is the cushion in dollars. Automatic keeps one month of bills instead.
@@ -26,13 +25,12 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func Update(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
 	form, err := r.Validate[Form]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	household, err := model.Find[models.Household](r, user.HouseholdID)
+	account, err := currentbudget.Of(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -42,7 +40,7 @@ func Update(r *web.Request) *web.Response {
 		c := actions.Cents(*form.Amount)
 		cents = &c
 	}
-	if err := actions.UpdateCushion(r, household, cents); err != nil {
+	if err := actions.UpdateCushion(r, account, cents); err != nil {
 		return problems.Response(err)
 	}
 

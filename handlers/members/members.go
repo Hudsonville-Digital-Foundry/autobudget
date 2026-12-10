@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
 	"autobudget/models"
 )
@@ -44,13 +45,20 @@ func (f Form) Details() actions.MemberDetails {
 }
 
 func Store(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
 	form, err := r.Validate[Form]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if _, err := actions.CreateMember(r, user.HouseholdID, form.Details()); err != nil {
+	account, err := currentbudget.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	b, err := actions.LoadBudget(r, account)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := actions.CreateMember(r, b, form.Details()); err != nil {
 		return problems.Response(err)
 	}
 
@@ -83,11 +91,7 @@ func Destroy(r *web.Request) *web.Response {
 		return response
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := actions.ArchiveMember(r, b, member); err != nil {
+	if err := actions.ArchiveMember(r, member); err != nil {
 		return problems.Response(err)
 	}
 

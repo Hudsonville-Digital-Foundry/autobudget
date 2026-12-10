@@ -20,7 +20,7 @@ export default function Forecast({
         <AppLayout title="Forecast">
             <PageHeader
                 title="The year ahead"
-                description="Where the bills account should stand each month if every transfer goes in as planned."
+                description="Where the account should stand each month if every transfer goes in as planned."
             />
             <Panel
                 title="Month by month"

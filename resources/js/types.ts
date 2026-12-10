@@ -5,11 +5,21 @@ export interface AuthUser {
     household_id: number;
 }
 
+export interface Budget {
+    id: number;
+    name: string;
+    owner_user_id: number | null;
+    cushion: number | null;
+}
+
 export interface SharedProps {
     [key: string]: unknown;
     name: string;
     auth: { user: AuthUser | null };
     status: string | null;
+    /** The budgets this person can see, oldest first. */
+    budgets?: Budget[];
+    current_budget?: number;
 }
 
 export type Frequency = 'weekly' | 'biweekly' | 'semimonthly' | 'monthly';
@@ -37,7 +47,25 @@ export interface SetAside {
     next_due: string;
     variable: boolean;
     member_id: number | null;
+    card_id: number | null;
     notes: string | null;
+}
+
+export interface Card {
+    id: number;
+    name: string;
+    close_day: number;
+    due_day: number;
+}
+
+export interface CardState {
+    id: number;
+    name: string;
+    closes_on: string;
+    /** Cents expected on the open statement. */
+    statement: number;
+    payment_on: string;
+    payment: number;
 }
 
 export interface Transfer {
@@ -46,13 +74,23 @@ export interface Transfer {
     payday: string;
     amount: number;
     steady: number;
+    /** The direct-deposit split, or 0 when the transfer is made by hand. */
+    deposit: number;
     catch_up_paydays: number;
+}
+
+export interface SplitChange {
+    member_id: number;
+    name: string;
+    split: number;
+    steady: number;
 }
 
 export interface Paycheck {
     member_id: number;
     date: string;
     steady: number;
+    deposit: number;
     catch_up: number;
     amount: number;
 }
@@ -64,6 +102,8 @@ export interface TimelineEvent {
     amount: number;
     balance: number;
     id: number;
+    /** A card's autopay rather than one bill. */
+    card: boolean;
 }
 
 export interface SetAsideState {
@@ -91,10 +131,13 @@ export interface Plan {
     covered_through: string | null;
     transfers: Transfer[];
     steady_total: number;
+    deposit_total: number;
+    split_changes: SplitChange[];
     paychecks: Paycheck[];
     timeline: TimelineEvent[];
     set_asides: SetAsideState[];
     months: MonthTotal[];
+    cards: CardState[];
 }
 
 export interface CheckIn {

@@ -5,13 +5,11 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"autobudget/actions"
-	"autobudget/models"
+	"autobudget/handlers/currentbudget"
 )
 
 func Show(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	_, plan, err := actions.PlanFor(r, user.HouseholdID)
+	_, plan, err := currentbudget.Load(r)
 	if err != nil {
 		return web.Fail(err)
 	}

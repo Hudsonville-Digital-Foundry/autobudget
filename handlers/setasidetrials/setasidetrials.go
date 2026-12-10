@@ -7,9 +7,9 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
 	"autobudget/handlers/setasides"
-	"autobudget/models"
 )
 
 // Trial is a set-aside to add or change (Replaces is the one it changes, or 0), or one to remove.
@@ -27,13 +27,16 @@ func (f *Trial) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
 	trial, err := r.Validate[Trial]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
+	account, err := currentbudget.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	b, err := actions.LoadBudget(r, account)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
 	"autobudget/models"
 )
@@ -29,14 +30,13 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	checkIns, err := model.Query[models.CheckIn]().WhereEq("household_id", user.HouseholdID).
-		OrderByDesc("on_date").OrderByDesc("id").Limit(100).Get(r)
+	b, _, err := currentbudget.Load(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
+	checkIns, err := model.Query[models.CheckIn]().WhereEq("budget_id", b.Budget.ID).
+		OrderByDesc("on_date").OrderByDesc("id").Limit(100).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -51,7 +51,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
+	account, err := currentbudget.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	b, err := actions.LoadBudget(r, account)
 	if err != nil {
 		return web.Fail(err)
 	}

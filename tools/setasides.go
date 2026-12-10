@@ -19,7 +19,8 @@ var setAsideProperties = map[string]any{
 	"unit":      map[string]any{"type": "string", "enum": actions.Units, "description": "week, month, or year it repeats in, or once for a single date."},
 	"next_due":  with(day, map[string]any{"description": "The next date it's due (or the goal's date)."}),
 	"variable":  map[string]any{"type": "boolean", "description": "The amount changes from time to time, like electric."},
-	"member_id": map[string]any{"type": "integer", "description": "The member who pays for it alone, from members_list. 0 shares it across everyone's paychecks."},
+	"member_id": map[string]any{"type": "integer", "description": "The member who pays for it alone, from members_list; their paycheck must pay into this budget. 0 shares it across the budget's paychecks."},
+	"card_id":   map[string]any{"type": "integer", "description": "The credit card it's charged to, from cards_list; it then leaves the account on the card's autopay date. 0 pays it from the account directly."},
 	"notes":     text,
 }
 
@@ -33,6 +34,7 @@ type setAsideInput struct {
 	NextDue  *date.Date       `json:"next_due"`
 	Variable *bool            `json:"variable"`
 	MemberID *int64           `json:"member_id"`
+	CardID   *int64           `json:"card_id"`
 	Notes    *string          `json:"notes"`
 }
 
@@ -61,6 +63,9 @@ func (in setAsideInput) apply(d actions.SetAsideDetails) actions.SetAsideDetails
 	if in.MemberID != nil {
 		d.MemberID = in.MemberID
 	}
+	if in.CardID != nil {
+		d.CardID = in.CardID
+	}
 	if in.Notes != nil {
 		d.Notes = in.Notes
 	}
@@ -86,12 +91,12 @@ func setAsideTools() []Tool {
 		{
 			Name: "setasides_update", Title: "Change a bill or goal",
 			Description: "Change a bill or goal, such as a new amount or due date. Send only the fields to change.",
-			Schema:      object(with(setAsideProperties, map[string]any{"set_aside_id": id}), "set_aside_id"), Effect: Write, Run: updateSetAsideTool,
+			Schema:      object(with(setAsideProperties, map[string]any{"set_aside_id": id}), "set_aside_id"), Effect: Write, Household: true, Run: updateSetAsideTool,
 		},
 		{
 			Name: "setasides_archive", Title: "Remove a bill or goal",
 			Description: "Take a bill or goal out of the plan, such as a subscription that was cancelled. It stays on record.",
-			Schema:      object(map[string]any{"set_aside_id": id}, "set_aside_id"), Effect: Write, Run: archiveSetAsideTool,
+			Schema:      object(map[string]any{"set_aside_id": id}, "set_aside_id"), Effect: Write, Household: true, Run: archiveSetAsideTool,
 		},
 	}
 }
@@ -104,7 +109,7 @@ func listSetAsidesTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, plan, err := actions.PlanFor(ctx, call.User.HouseholdID)
+	b, plan, err := actions.PlanFor(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +129,7 @@ func listSetAsidesTool(ctx context.Context, call Call) (any, error) {
 	}
 
 	if input.Archived {
-		archived, err := model.Query[models.SetAside]().WhereEq("household_id", call.User.HouseholdID).WhereNotNull("archived_at").OrderBy("name").Get(ctx)
+		archived, err := model.Query[models.SetAside]().WhereEq("budget_id", call.Budget.ID).WhereNotNull("archived_at").OrderBy("name").Get(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -139,7 +144,7 @@ func listSetAsidesTool(ctx context.Context, call Call) (any, error) {
 func setAsideRow(s models.SetAside) map[string]any {
 	return map[string]any{
 		"id": s.ID, "name": s.Name, "kind": s.Kind, "amount": dollars(s.Amount), "every": s.Every, "unit": s.Unit,
-		"next_due": s.NextDue, "variable": s.Variable, "member_id": s.MemberID, "notes": s.Notes, "archived": s.ArchivedAt != nil,
+		"next_due": s.NextDue, "variable": s.Variable, "member_id": s.MemberID, "card_id": s.CardID, "notes": s.Notes, "archived": s.ArchivedAt != nil,
 	}
 }
 
@@ -149,7 +154,7 @@ func createSetAsideTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
+	b, err := actions.LoadBudget(ctx, call.Budget)
 	if err != nil {
 		return nil, err
 	}
@@ -171,11 +176,7 @@ func updateSetAsideTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
-	if err != nil {
-		return nil, err
-	}
-	setAside, err := activeSetAside(ctx, b, input.SetAsideID)
+	setAside, b, err := activeSetAside(ctx, call.User, input.SetAsideID)
 	if err != nil {
 		return nil, err
 	}
@@ -196,11 +197,7 @@ func archiveSetAsideTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
-	if err != nil {
-		return nil, err
-	}
-	setAside, err := activeSetAside(ctx, b, input.SetAsideID)
+	setAside, _, err := activeSetAside(ctx, call.User, input.SetAsideID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,11 +205,13 @@ func archiveSetAsideTool(ctx context.Context, call Call) (any, error) {
 	return map[string]any{"archived": setAside.Name}, actions.ArchiveSetAside(ctx, setAside)
 }
 
-func activeSetAside(ctx context.Context, b actions.Budget, id int64) (models.SetAside, error) {
-	setAside, err := actions.FindSetAside(ctx, b.Household.ID, id)
+// activeSetAside finds a set-aside that's still in its budget's plan, with that budget, whichever
+// budget the call named.
+func activeSetAside(ctx context.Context, user *models.User, id int64) (models.SetAside, actions.Budget, error) {
+	setAside, b, err := actions.FindSetAside(ctx, user, id)
 	if err != nil || setAside.ArchivedAt != nil {
-		return setAside, actions.ErrNotFound
+		return setAside, b, actions.ErrNotFound
 	}
 
-	return setAside, nil
+	return setAside, b, nil
 }

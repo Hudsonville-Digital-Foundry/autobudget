@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
 	"autobudget/models"
 )
@@ -25,6 +26,7 @@ type Form struct {
 	NextDue  date.Date       `json:"next_due"`
 	Variable bool            `json:"variable"`
 	MemberID *int64          `json:"member_id"`
+	CardID   *int64          `json:"card_id"`
 	Notes    *string         `json:"notes"`
 }
 
@@ -43,34 +45,38 @@ func (f *Form) Rules() validation.Rules {
 func (f Form) Details() actions.SetAsideDetails {
 	return actions.SetAsideDetails{
 		Name: f.Name, Kind: f.Kind, Amount: actions.Cents(f.Amount), Every: f.Every, Unit: f.Unit, NextDue: f.NextDue,
-		Variable: f.Variable, MemberID: f.MemberID, Notes: f.Notes,
+		Variable: f.Variable, MemberID: f.MemberID, CardID: f.CardID, Notes: f.Notes,
 	}
 }
 
 func Index(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	b, plan, err := actions.PlanFor(r, user.HouseholdID)
+	b, plan, err := currentbudget.Load(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("SetAsides/Index", inertia.Props{
-		"set_asides": b.SetAsides,
-		"states":     plan.SetAsides,
-		"members":    b.Members,
-		"steady":     plan.SteadyTotal,
-		"today":      b.Today(r),
+		"set_asides":  b.SetAsides,
+		"states":      plan.SetAsides,
+		"members":     b.Members,
+		"cards":       b.Cards,
+		"card_states": plan.Cards,
+		"steady":      plan.SteadyTotal,
+		"today":       b.Today(r),
 	})
 }
 
 func Store(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
 	form, err := r.Validate[Form]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
+	account, err := currentbudget.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	b, err := actions.LoadBudget(r, account)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -82,8 +88,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	setAside, response := find(r, user)
+	setAside, b, response := find(r)
 	if response != nil {
 		return response
 	}
@@ -93,10 +98,6 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	b, err := actions.LoadBudget(r, user.HouseholdID)
-	if err != nil {
-		return web.Fail(err)
-	}
 	if _, err := actions.UpdateSetAside(r, b, setAside, form.Details()); err != nil {
 		return problems.Response(err)
 	}
@@ -106,8 +107,7 @@ func Update(r *web.Request) *web.Response {
 
 // Destroy archives the set-aside, so it leaves the plan but stays on record.
 func Destroy(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	setAside, response := find(r, user)
+	setAside, _, response := find(r)
 	if response != nil {
 		return response
 	}
@@ -119,16 +119,16 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Redirect("/set-asides").With("status", "Removed "+setAside.Name+".")
 }
 
-func find(r *web.Request, user *models.User) (models.SetAside, *web.Response) {
+func find(r *web.Request) (models.SetAside, actions.Budget, *web.Response) {
 	id, err := r.PathInt("setAside")
 	if err != nil {
-		return models.SetAside{}, web.Abort(http.StatusNotFound)
+		return models.SetAside{}, actions.Budget{}, web.Abort(http.StatusNotFound)
 	}
 
-	setAside, err := actions.FindSetAside(r, user.HouseholdID, id)
+	setAside, b, err := actions.FindSetAside(r, models.CurrentUser(r), id)
 	if err != nil || setAside.ArchivedAt != nil {
-		return setAside, web.Abort(http.StatusNotFound)
+		return setAside, b, web.Abort(http.StatusNotFound)
 	}
 
-	return setAside, nil
+	return setAside, b, nil
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"go.laravel.com/date"
-	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
 	"autobudget/actions"
@@ -60,27 +59,30 @@ func householdTools() []Tool {
 	return []Tool{
 		{
 			Name: "members_list", Title: "List household members",
-			Description: "The people whose paychecks feed the bills account, with each one's pay schedule, next payday, take-home pay, and steady transfer.",
-			Schema:      object(map[string]any{}), Effect: Read, Run: listMembersTool,
+			Description: "The household's paychecks, with each one's pay schedule, next payday, take-home pay, and the budgets it pays into " +
+				"(with its direct-deposit split into each, if any).",
+			Schema: object(map[string]any{}), Effect: Read, Household: true, Run: listMembersTool,
 		},
 		{
 			Name: "members_create", Title: "Add a paycheck",
-			Description: "Add a household member and their pay schedule, such as a partner's paycheck.",
-			Schema:      object(memberProperties, "name", "frequency", "next_payday"), Effect: Write, Run: createMemberTool,
+			Description: "Add a household member and their pay schedule, such as a partner's paycheck. It pays into the budget named, " +
+				"by hand; set a direct-deposit split, or add it to other budgets, with budgets_update.",
+			Schema: object(memberProperties, "name", "frequency", "next_payday"), Effect: Write, Run: createMemberTool,
 		},
 		{
 			Name: "members_update", Title: "Change a pay schedule",
 			Description: "Change a member's pay schedule, next payday, or take-home pay. Send only the fields to change.",
-			Schema:      object(with(memberProperties, map[string]any{"member_id": id}), "member_id"), Effect: Write, Run: updateMemberTool,
+			Schema:      object(with(memberProperties, map[string]any{"member_id": id}), "member_id"), Effect: Write, Household: true, Run: updateMemberTool,
 		},
 		{
 			Name: "members_archive", Title: "Remove a paycheck",
-			Description: "Take a member's paychecks out of the plan. Bills they paid alone become shared. A household keeps at least one.",
-			Schema:      object(map[string]any{"member_id": id}, "member_id"), Effect: Write, Run: archiveMemberTool,
+			Description: "Take a member's paychecks out of every budget. Bills they paid alone become shared. A household keeps at least " +
+				"one paycheck, and each budget keeps one paying into it.",
+			Schema: object(map[string]any{"member_id": id}, "member_id"), Effect: Write, Household: true, Run: archiveMemberTool,
 		},
 		{
 			Name: "cushion_update", Title: "Change the cushion",
-			Description: "Set the cushion, the extra kept in the bills account beyond what bills need, in dollars. Set automatic to keep one month of bills instead.",
+			Description: "Set a budget's cushion, the extra kept in its account beyond what bills need, in dollars. Set automatic to keep one month of bills instead.",
 			Schema: object(map[string]any{
 				"amount":    money,
 				"automatic": map[string]any{"type": "boolean"},
@@ -91,20 +93,33 @@ func householdTools() []Tool {
 }
 
 func listMembersTool(ctx context.Context, call Call) (any, error) {
-	b, plan, err := actions.PlanFor(ctx, call.User.HouseholdID)
+	members, err := actions.HouseholdMembers(ctx, call.User.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	budgets, err := actions.VisibleBudgets(ctx, call.User)
 	if err != nil {
 		return nil, err
 	}
 
-	steady := map[int64]int64{}
-	for _, transfer := range plan.Transfers {
-		steady[transfer.MemberID] = transfer.Steady
+	funds := map[int64][]map[string]any{}
+	for _, account := range budgets {
+		b, plan, err := actions.PlanFor(ctx, account)
+		if err != nil {
+			return nil, err
+		}
+		for _, transfer := range plan.Transfers {
+			funds[transfer.MemberID] = append(funds[transfer.MemberID], map[string]any{
+				"budget_id": account.ID, "budget": account.Name, "steady_transfer": dollars(transfer.Steady),
+				"deposit_split": depositSplit(b.Deposits[transfer.MemberID]),
+			})
+		}
 	}
 
 	rows := []map[string]any{}
-	for _, member := range b.Members {
+	for _, member := range members {
 		row := memberRow(member)
-		row["steady_transfer"] = dollars(steady[member.ID])
+		row["budgets"] = funds[member.ID]
 		rows = append(rows, row)
 	}
 
@@ -129,7 +144,11 @@ func createMemberTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	member, err := actions.CreateMember(ctx, call.User.HouseholdID, input.apply(actions.MemberDetails{}))
+	b, err := actions.LoadBudget(ctx, call.Budget)
+	if err != nil {
+		return nil, err
+	}
+	member, err := actions.CreateMember(ctx, b, input.apply(actions.MemberDetails{}))
 	if err != nil {
 		return nil, err
 	}
@@ -167,16 +186,12 @@ func archiveMemberTool(ctx context.Context, call Call) (any, error) {
 		return nil, err
 	}
 
-	b, err := actions.LoadBudget(ctx, call.User.HouseholdID)
-	if err != nil {
-		return nil, err
-	}
 	member, err := actions.FindMember(ctx, call.User.HouseholdID, input.MemberID)
 	if err != nil {
 		return nil, actions.ErrNotFound
 	}
 
-	return map[string]any{"archived": member.Name}, actions.ArchiveMember(ctx, b, member)
+	return map[string]any{"archived": member.Name}, actions.ArchiveMember(ctx, member)
 }
 
 func updateCushionTool(ctx context.Context, call Call) (any, error) {
@@ -191,21 +206,20 @@ func updateCushionTool(ctx context.Context, call Call) (any, error) {
 		return nil, InvalidInput("send amount, or automatic: true")
 	}
 
-	household, err := model.Find[models.Household](ctx, call.User.HouseholdID)
-	if err != nil {
-		return nil, err
-	}
-
 	var cents *int64
 	if !input.Automatic {
 		c := actions.Cents(*input.Amount)
 		cents = &c
 	}
-	if err := actions.UpdateCushion(ctx, household, cents); err != nil {
+	if err := actions.UpdateCushion(ctx, call.Budget, cents); err != nil {
 		return nil, err
 	}
 
-	_, plan, err := actions.PlanFor(ctx, call.User.HouseholdID)
+	account, err := actions.FindBudget(ctx, call.User, call.Budget.ID)
+	if err != nil {
+		return nil, err
+	}
+	_, plan, err := actions.PlanFor(ctx, account)
 	if err != nil {
 		return nil, err
 	}

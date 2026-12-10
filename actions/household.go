@@ -171,6 +171,10 @@ func FindMember(ctx context.Context, householdID, id int64) (models.Member, erro
 // RecordCheckIn saves a budget's account balance on a day, along with what the plan says with it,
 // so history shows how the account tracked.
 func RecordCheckIn(ctx context.Context, b Budget, userID *int64, balance int64, on date.Date, note *string) (models.CheckIn, budget.Plan, error) {
+	return recordCheckIn(ctx, b, userID, nil, balance, on, note)
+}
+
+func recordCheckIn(ctx context.Context, b Budget, userID, bankAccountID *int64, balance int64, on date.Date, note *string) (models.CheckIn, budget.Plan, error) {
 	today := b.Today(ctx)
 	if on.IsZero() {
 		on = today
@@ -179,7 +183,7 @@ func RecordCheckIn(ctx context.Context, b Budget, userID *int64, balance int64, 
 		return models.CheckIn{}, budget.Plan{}, &Problem{"on", "A check-in can't be in the future."}
 	}
 
-	checkIn := models.CheckIn{HouseholdID: b.Household.ID, BudgetID: b.Budget.ID, UserID: userID, Balance: balance, On: on, Note: blankNil(note)}
+	checkIn := models.CheckIn{HouseholdID: b.Household.ID, BudgetID: b.Budget.ID, UserID: userID, BankAccountID: bankAccountID, Balance: balance, On: on, Note: blankNil(note)}
 	b.LastCheckIn = &checkIn
 	plan := budget.Calculate(b.Input(today))
 	checkIn.Status, checkIn.ShortBy, checkIn.AheadBy = string(plan.Status), plan.ShortBy, plan.AheadBy

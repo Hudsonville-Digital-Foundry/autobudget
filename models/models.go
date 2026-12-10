@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 )
 
@@ -139,11 +140,54 @@ type CheckIn struct {
 	Transfer    int64     `json:"transfer"`
 	ShortBy     int64     `json:"short_by"`
 	AheadBy     int64     `json:"ahead_by"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	// BankAccountID is set when bank sync recorded the check-in.
+	BankAccountID *int64    `json:"bank_account_id"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 func (CheckIn) TableName() string { return "check_ins" }
+
+// BankConnection is a login's SimpleFIN access. Only that login sees its accounts.
+type BankConnection struct {
+	ID          int64                    `json:"id"`
+	HouseholdID int64                    `json:"household_id"`
+	UserID      int64                    `json:"user_id"`
+	AccessURL   *crypt.Encrypted[string] `json:"-" db:"access_url"`
+	SyncedAt    *time.Time               `json:"synced_at"`
+	LastError   *string                  `json:"last_error"`
+	CreatedAt   time.Time                `json:"created_at"`
+	UpdatedAt   time.Time                `json:"updated_at"`
+}
+
+// BankAccount is one account SimpleFIN reads. Linked to a budget, it checks the budget in after
+// each sync. Amounts are in cents.
+type BankAccount struct {
+	ID               int64     `json:"id"`
+	BankConnectionID int64     `json:"bank_connection_id"`
+	RemoteID         string    `json:"-"`
+	Name             string    `json:"name"`
+	Bank             string    `json:"bank"`
+	Currency         string    `json:"currency"`
+	Balance          int64     `json:"balance"`
+	Available        *int64    `json:"available"`
+	BalanceAt        time.Time `json:"balance_at"`
+	BudgetID         *int64    `json:"budget_id"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+type BankTransaction struct {
+	ID            int64      `json:"id"`
+	BankAccountID int64      `json:"bank_account_id"`
+	RemoteID      string     `json:"-"`
+	PostedOn      *date.Date `json:"posted_on"`
+	Amount        int64      `json:"amount"`
+	Description   string     `json:"description"`
+	Pending       bool       `json:"pending"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
 
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)

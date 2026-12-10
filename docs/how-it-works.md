@@ -54,6 +54,15 @@ Weekly and every-two-weeks bills are projected on every date they fall due, so t
 
 After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show. Until the first check-in, a budget starts empty at the end of yesterday, so a paycheck that lands today still counts as one to move.
 
+## Bank sync
+
+A budget can keep its own balance current. Connect a bank through [SimpleFIN Bridge](https://bridge.simplefin.org) in Settings > Bank sync by pasting a setup token, then pick the budget each account keeps up to date. Every six hours or so Autobudget reads balances and the last few days of transactions, and checks each linked budget in on its own. That's what lets the direct-deposit splits do the work with nobody typing a balance.
+
+- The check-in is for the end of the day before the bank's balance date: the bank balance less anything that posted that day. A check-in means the end of a day, after that day's payday, so a balance read before this morning's deposit landed would otherwise count it twice or miss it.
+- A check-in a person enters wins. Bank sync skips a budget that someone checked in that day or later, and replaces its own check-in for the same day instead of adding another.
+- A connection belongs to the login that made it. Only that person sees its accounts and transactions, in the app and through AI tools. Everyone who can see a linked budget sees its check-ins.
+- SimpleFIN only reads; it can't move money. The Bridge expects at most 24 reads a day, so "Sync now" waits 10 minutes between reads. Problems SimpleFIN reports, such as a bank that needs signing in again, show on the Bank sync page.
+
 ## Payday email
 
 Direct-deposit splits are meant to do the work, so nobody has to act on a normal payday. The payday email is off by default. Anyone can turn it on in Settings, and then it goes out on the morning of a payday only when that payday needs a hand: a transfer the split doesn't cover, money needed now, or a split to raise or lower. It covers each budget the person can see (a private budget goes only to its owner) and also lists any card autopay in the next 10 days.

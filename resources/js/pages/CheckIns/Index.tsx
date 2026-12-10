@@ -8,7 +8,10 @@ import type { CheckIn } from '@/types';
 export default function CheckIns({ check_ins, today }: { check_ins: CheckIn[]; today: string }) {
     return (
         <AppLayout title="History">
-            <PageHeader title="History" description="Every balance you've entered, and how the plan stood then." />
+            <PageHeader
+                title="History"
+                description="Every balance entered or synced from the bank, and how the plan stood then."
+            />
             <Panel title="Enter a balance" className="mb-6">
                 <CheckInForm today={today} />
             </Panel>

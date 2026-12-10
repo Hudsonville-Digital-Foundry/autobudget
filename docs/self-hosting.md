@@ -57,6 +57,10 @@ Direct-deposit splits normally do the work, so the payday email is off unless a 
 
 `autobudget payday:email` sends any that are due right now, which is handy for a test. It never sends the same budget's email twice in a day.
 
+## Bank sync
+
+Bank sync through SimpleFIN needs nothing to set up on the server. Each person connects their own bank in **Settings > Bank sync**, and `serve` syncs every few hours. The access SimpleFIN hands back is stored encrypted with the app key. `autobudget bank:sync` syncs any connection that's due now.
+
 ## Behind a reverse proxy
 
 Terminate TLS at the proxy, point it at port 8000, and set `APP_URL` to the https address and `TRUSTED_PROXIES` to the proxy's network. Health checks can use `/up`.

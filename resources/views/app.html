@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="application-name" content="{{shared "name"}}">
+        <meta name="theme-color" content="#0f766e">
+        <script>
+            (function () {
+                var stored = null;
+                try { stored = localStorage.getItem('appearance'); } catch (e) {}
+                var mode = stored === 'light' || stored === 'dark' ? stored : 'system';
+                var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+            })();
+        </script>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        {{viteReactRefresh}}
+        {{vite "resources/js/app.tsx"}}
+        {{.Head}}
+    </head>
+    <body class="antialiased">
+        {{.Body}}
+    </body>
+</html>

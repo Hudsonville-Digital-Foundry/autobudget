@@ -1,0 +1,68 @@
+// Package checkins records the bills account balance, the habit that keeps the plan honest.
+package checkins
+
+import (
+	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"autobudget/actions"
+	"autobudget/handlers/problems"
+	"autobudget/models"
+)
+
+type Form struct {
+	Balance numeric.Decimal `json:"balance"`
+	On      *date.Date      `json:"on"`
+	Note    *string         `json:"note"`
+}
+
+func (f *Form) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Balance, rule.Required, rule.DecimalBetween(0, 2), rule.Min(-100_000_000), rule.Max(100_000_000)),
+		rule.Field(&f.Note, rule.Max(1000)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	checkIns, err := model.Query[models.CheckIn]().WhereEq("household_id", user.HouseholdID).
+		OrderByDesc("on_date").OrderByDesc("id").Limit(100).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	b, err := actions.LoadBudget(r, user.HouseholdID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("CheckIns/Index", inertia.Props{"check_ins": checkIns, "today": b.Today(r)})
+}
+
+func Store(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	b, err := actions.LoadBudget(r, user.HouseholdID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var on date.Date
+	if form.On != nil {
+		on = *form.On
+	}
+	if _, _, err := actions.RecordCheckIn(r, b, &user.ID, actions.Cents(form.Balance), on, form.Note); err != nil {
+		return problems.Response(err)
+	}
+
+	return web.Back().With("status", "Balance saved.")
+}

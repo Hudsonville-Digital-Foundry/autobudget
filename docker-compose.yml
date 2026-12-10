@@ -1,0 +1,18 @@
+# Runs Autobudget on SQLite with its data in a named volume: `docker compose up -d`, then open
+# http://localhost:8000 and the first visit sets up your household. For PostgreSQL, set
+# DATABASE_URL to postgres://user:password@host/autobudget.
+services:
+    app:
+        image: ghcr.io/hudsonville-digital-foundry/autobudget:main
+        build: .
+        ports:
+            - '8000:8000'
+        environment:
+            APP_URL: ${APP_URL:-http://localhost:8000}
+            TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+        volumes:
+            - storage:/app/storage
+        restart: unless-stopped
+
+volumes:
+    storage:

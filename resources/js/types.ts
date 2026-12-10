@@ -1,0 +1,109 @@
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    household_id: number;
+}
+
+export interface SharedProps {
+    [key: string]: unknown;
+    name: string;
+    auth: { user: AuthUser | null };
+    status: string | null;
+}
+
+export type Frequency = 'weekly' | 'biweekly' | 'semimonthly' | 'monthly';
+export type Unit = 'week' | 'month' | 'year' | 'once';
+export type Status = 'on_track' | 'ahead' | 'short';
+
+export interface Member {
+    id: number;
+    name: string;
+    frequency: Frequency;
+    next_payday: string;
+    first_day: number | null;
+    second_day: number | null;
+    /** Cents per paycheck. */
+    take_home: number | null;
+}
+
+export interface SetAside {
+    id: number;
+    name: string;
+    kind: 'bill' | 'goal';
+    amount: number;
+    every: number;
+    unit: Unit;
+    next_due: string;
+    variable: boolean;
+    member_id: number | null;
+    notes: string | null;
+}
+
+export interface Transfer {
+    member_id: number;
+    name: string;
+    payday: string;
+    amount: number;
+    steady: number;
+    catch_up_paydays: number;
+}
+
+export interface Paycheck {
+    member_id: number;
+    date: string;
+    steady: number;
+    catch_up: number;
+    amount: number;
+}
+
+export interface TimelineEvent {
+    date: string;
+    kind: 'payday' | 'due';
+    label: string;
+    amount: number;
+    balance: number;
+    id: number;
+}
+
+export interface SetAsideState {
+    id: number;
+    monthly: number;
+    per_paycheck: Record<string, number>;
+    next_due: string | null;
+    should_have: number;
+}
+
+export interface MonthTotal {
+    month: string;
+    lowest: number;
+    end: number;
+}
+
+export interface Plan {
+    status: Status;
+    short_by: number;
+    ahead_by: number;
+    now_needed: number;
+    estimated_balance: number;
+    balance_on: string;
+    cushion: number;
+    covered_through: string | null;
+    transfers: Transfer[];
+    steady_total: number;
+    paychecks: Paycheck[];
+    timeline: TimelineEvent[];
+    set_asides: SetAsideState[];
+    months: MonthTotal[];
+}
+
+export interface CheckIn {
+    id: number;
+    balance: number;
+    on: string;
+    note: string | null;
+    status: Status;
+    transfer: number;
+    short_by: number;
+    ahead_by: number;
+}

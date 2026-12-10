@@ -1,0 +1,107 @@
+import type { Frequency, Member, SetAside, Unit } from '@/types';
+
+import { amountField } from './format';
+
+/** A pay schedule as a form holds it: every field is text until it's sent. */
+export interface MemberDraft {
+    name: string;
+    frequency: Frequency;
+    next_payday: string;
+    first_day: string;
+    second_day: string;
+    take_home: string;
+}
+
+export interface SetAsideDraft {
+    name: string;
+    kind: 'bill' | 'goal';
+    amount: string;
+    every: string;
+    unit: Unit;
+    next_due: string;
+    variable: boolean;
+    member_id: string;
+    notes: string;
+}
+
+export function blankMember(today: string, name = ''): MemberDraft {
+    return { name, frequency: 'biweekly', next_payday: today, first_day: '1', second_day: '15', take_home: '' };
+}
+
+export function memberDraft(member: Member): MemberDraft {
+    return {
+        name: member.name,
+        frequency: member.frequency,
+        next_payday: member.next_payday,
+        first_day: member.first_day ? String(member.first_day) : '1',
+        second_day: member.second_day ? String(member.second_day) : '15',
+        take_home: amountField(member.take_home),
+    };
+}
+
+const blankToNull = (value: string) => (value.trim() === '' ? null : value.trim());
+
+export function memberPayload(draft: MemberDraft) {
+    const semimonthly = draft.frequency === 'semimonthly';
+
+    return {
+        name: draft.name,
+        frequency: draft.frequency,
+        next_payday: draft.next_payday,
+        first_day: semimonthly ? Number(draft.first_day) : null,
+        second_day: semimonthly ? Number(draft.second_day) : null,
+        take_home: blankToNull(draft.take_home),
+    };
+}
+
+export function blankSetAside(today: string, kind: 'bill' | 'goal' = 'bill'): SetAsideDraft {
+    return {
+        name: '',
+        kind,
+        amount: '',
+        every: '1',
+        unit: kind === 'goal' ? 'once' : 'month',
+        next_due: today,
+        variable: false,
+        member_id: '',
+        notes: '',
+    };
+}
+
+export function setAsideDraft(setAside: SetAside): SetAsideDraft {
+    return {
+        name: setAside.name,
+        kind: setAside.kind,
+        amount: amountField(setAside.amount),
+        every: String(setAside.every || 1),
+        unit: setAside.unit,
+        next_due: setAside.next_due,
+        variable: setAside.variable,
+        member_id: setAside.member_id ? String(setAside.member_id) : '',
+        notes: setAside.notes ?? '',
+    };
+}
+
+export function setAsidePayload(draft: SetAsideDraft) {
+    return {
+        name: draft.name,
+        kind: draft.kind,
+        amount: draft.amount.trim() === '' ? '0' : draft.amount.trim(),
+        every: Math.max(1, Number(draft.every) || 1),
+        unit: draft.unit,
+        next_due: draft.next_due,
+        variable: draft.variable,
+        member_id: draft.member_id ? Number(draft.member_id) : null,
+        notes: blankToNull(draft.notes),
+    };
+}
+
+/** Picks the errors for one item of a list out of a form's errors, such as members.0.name. */
+export function errorsAt(errors: Record<string, string>, prefix: string): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const [key, message] of Object.entries(errors)) {
+        if (key.startsWith(prefix)) found[key.slice(prefix.length)] = message;
+    }
+
+    return found;
+}

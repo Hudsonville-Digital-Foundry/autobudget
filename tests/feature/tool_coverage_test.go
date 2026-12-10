@@ -41,6 +41,7 @@ var withoutTools = map[string]string{
 	"POST /settings/connections":           "Makes an MCP token, which an MCP client can't use to make more.",
 	"DELETE /settings/connections/{token}": "Disconnects an MCP client, which a person does themselves.",
 	"POST /oauth/authorize":                "The person's own consent to an MCP client.",
+	"PUT /settings/emails":                 "Turns the person's own emails on or off, which they do themselves.",
 	"PUT /current-budget":                  "Picks the budget the pages show; every tool takes a budget argument instead.",
 }
 

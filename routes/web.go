@@ -14,6 +14,7 @@ import (
 	"autobudget/handlers/checkins"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/cushion"
+	"autobudget/handlers/emailsettings"
 	"autobudget/handlers/forecast"
 	"autobudget/handlers/home"
 	"autobudget/handlers/logins"
@@ -73,6 +74,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings", settings.Show)
 		route.Post("/settings/logins", logins.Store)
 		route.Delete("/settings/logins/{user}", logins.Destroy)
+		route.Put("/settings/emails", emailsettings.Update)
 		route.Get("/settings/sso", singlesignonlinks.Create)
 		route.Delete("/settings/sso", singlesignonlinks.Destroy)
 	})

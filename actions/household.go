@@ -231,7 +231,7 @@ func CreateHousehold(ctx context.Context, s Signup) (*models.User, error) {
 			return err
 		}
 
-		user = models.User{HouseholdID: household.ID, Name: strings.TrimSpace(s.Name), Email: strings.ToLower(strings.TrimSpace(s.Email)), Password: password}
+		user = models.User{HouseholdID: household.ID, Name: strings.TrimSpace(s.Name), Email: strings.ToLower(strings.TrimSpace(s.Email)), Password: password, PaydayEmails: true}
 		if err := model.Create(ctx, &user); err != nil {
 			return err
 		}
@@ -272,7 +272,7 @@ func CreateLogin(ctx context.Context, householdID int64, name, email, password s
 		return models.User{}, err
 	}
 
-	user := models.User{HouseholdID: householdID, Name: strings.TrimSpace(name), Email: strings.ToLower(strings.TrimSpace(email)), Password: hashed}
+	user := models.User{HouseholdID: householdID, Name: strings.TrimSpace(name), Email: strings.ToLower(strings.TrimSpace(email)), Password: hashed, PaydayEmails: true}
 
 	return user, model.Create(ctx, &user)
 }

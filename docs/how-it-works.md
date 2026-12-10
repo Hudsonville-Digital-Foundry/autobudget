@@ -52,7 +52,11 @@ Weekly and every-two-weeks bills are projected on every date they fall due, so t
 
 ## Check-ins
 
-After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show.
+After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show. Until the first check-in, a budget starts empty at the end of yesterday, so a paycheck that lands today still counts as one to move.
+
+## Payday email
+
+On the morning of a payday, each login gets one email with what to move into each budget they can see (a private budget goes only to its owner), the status, any card autopay in the next 10 days, and any direct-deposit split to raise or lower. The button opens the check-in. Anyone can turn it off in Settings.
 
 ## Trying a change
 

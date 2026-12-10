@@ -12,12 +12,14 @@ import (
 )
 
 type User struct {
-	ID            int64     `json:"id"`
-	HouseholdID   int64     `json:"household_id"`
-	Name          string    `json:"name"`
-	Email         string    `json:"email"`
-	Password      string    `json:"-"`
-	OIDCSubject   *string   `json:"-" db:"oidc_subject"`
+	ID          int64   `json:"id"`
+	HouseholdID int64   `json:"household_id"`
+	Name        string  `json:"name"`
+	Email       string  `json:"email"`
+	Password    string  `json:"-"`
+	OIDCSubject *string `json:"-" db:"oidc_subject"`
+	// PaydayEmails sends this login an email on each payday of the budgets they can see.
+	PaydayEmails  bool      `json:"payday_emails"`
 	RememberToken *string   `json:"-"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
@@ -44,7 +46,9 @@ type Budget struct {
 	Name        string `json:"name"`
 	OwnerUserID *int64 `json:"owner_user_id"`
 	// Cushion is the extra kept in the account, in cents. Nil keeps one month of bills.
-	Cushion    *int64     `json:"cushion"`
+	Cushion *int64 `json:"cushion"`
+	// RemindedOn is the last day its payday email went out.
+	RemindedOn *date.Date `json:"reminded_on"`
 	ArchivedAt *time.Time `json:"archived_at"`
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`

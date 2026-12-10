@@ -1,0 +1,22 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Payday, {{.Day}}</h1>
+<p>Good morning, {{.Name}}. Here's what today's paycheck needs to do.</p>
+{{range .Budgets}}
+{{template "mail::panel" (render "budget" .)}}
+{{end}}
+<p>Once the money lands, check in with the balance so the plan starts from the real number.</p>
+{{template "mail::button" (dict "Label" "Check in" "URL" (url "/"))}}
+{{end}}
+
+{{define "budget"}}
+<strong>{{.Name}}</strong> &middot; {{.StatusText}}<br>
+{{$budget := .Name}}
+{{range .Transfers}}{{.Line $budget}}<br>{{end}}
+{{with .NeededNowLine}}{{.}}<br>{{end}}
+{{range .Cards}}{{.Line}}<br>{{end}}
+{{range .Splits}}{{.Line}}<br>{{end}}
+{{end}}
+
+{{define "subcopy"}}You get this email on each payday. Turn it off in Autobudget under Settings.{{end}}

@@ -63,6 +63,19 @@ type Deposit struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// Card is a credit card a budget's account pays in full by autopay.
+type Card struct {
+	ID       int64  `json:"id"`
+	BudgetID int64  `json:"budget_id"`
+	Name     string `json:"name"`
+	// CloseDay and DueDay are days of the month, 31 for the last day.
+	CloseDay   int        `json:"close_day"`
+	DueDay     int        `json:"due_day"`
+	ArchivedAt *time.Time `json:"archived_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
 // Member is a person whose paychecks feed the bills account. A member needn't sign in.
 type Member struct {
 	ID          int64     `json:"id"`
@@ -98,7 +111,9 @@ type SetAside struct {
 	NextDue  date.Date `json:"next_due"`
 	Variable bool      `json:"variable"`
 	// MemberID pays for it alone; nil shares it across everyone's paychecks.
-	MemberID   *int64     `json:"member_id"`
+	MemberID *int64 `json:"member_id"`
+	// CardID is the card it's charged to; nil when the account pays it directly.
+	CardID     *int64     `json:"card_id"`
 	Notes      *string    `json:"notes"`
 	ArchivedAt *time.Time `json:"archived_at"`
 	CreatedAt  time.Time  `json:"created_at"`

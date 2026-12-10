@@ -26,6 +26,7 @@ type Form struct {
 	NextDue  date.Date       `json:"next_due"`
 	Variable bool            `json:"variable"`
 	MemberID *int64          `json:"member_id"`
+	CardID   *int64          `json:"card_id"`
 	Notes    *string         `json:"notes"`
 }
 
@@ -44,7 +45,7 @@ func (f *Form) Rules() validation.Rules {
 func (f Form) Details() actions.SetAsideDetails {
 	return actions.SetAsideDetails{
 		Name: f.Name, Kind: f.Kind, Amount: actions.Cents(f.Amount), Every: f.Every, Unit: f.Unit, NextDue: f.NextDue,
-		Variable: f.Variable, MemberID: f.MemberID, Notes: f.Notes,
+		Variable: f.Variable, MemberID: f.MemberID, CardID: f.CardID, Notes: f.Notes,
 	}
 }
 
@@ -55,11 +56,13 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("SetAsides/Index", inertia.Props{
-		"set_asides": b.SetAsides,
-		"states":     plan.SetAsides,
-		"members":    b.Members,
-		"steady":     plan.SteadyTotal,
-		"today":      b.Today(r),
+		"set_asides":  b.SetAsides,
+		"states":      plan.SetAsides,
+		"members":     b.Members,
+		"cards":       b.Cards,
+		"card_states": plan.Cards,
+		"steady":      plan.SteadyTotal,
+		"today":       b.Today(r),
 	})
 }
 

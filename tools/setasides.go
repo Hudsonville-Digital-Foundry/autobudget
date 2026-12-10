@@ -20,6 +20,7 @@ var setAsideProperties = map[string]any{
 	"next_due":  with(day, map[string]any{"description": "The next date it's due (or the goal's date)."}),
 	"variable":  map[string]any{"type": "boolean", "description": "The amount changes from time to time, like electric."},
 	"member_id": map[string]any{"type": "integer", "description": "The member who pays for it alone, from members_list; their paycheck must pay into this budget. 0 shares it across the budget's paychecks."},
+	"card_id":   map[string]any{"type": "integer", "description": "The credit card it's charged to, from cards_list; it then leaves the account on the card's autopay date. 0 pays it from the account directly."},
 	"notes":     text,
 }
 
@@ -33,6 +34,7 @@ type setAsideInput struct {
 	NextDue  *date.Date       `json:"next_due"`
 	Variable *bool            `json:"variable"`
 	MemberID *int64           `json:"member_id"`
+	CardID   *int64           `json:"card_id"`
 	Notes    *string          `json:"notes"`
 }
 
@@ -60,6 +62,9 @@ func (in setAsideInput) apply(d actions.SetAsideDetails) actions.SetAsideDetails
 	}
 	if in.MemberID != nil {
 		d.MemberID = in.MemberID
+	}
+	if in.CardID != nil {
+		d.CardID = in.CardID
 	}
 	if in.Notes != nil {
 		d.Notes = in.Notes
@@ -139,7 +144,7 @@ func listSetAsidesTool(ctx context.Context, call Call) (any, error) {
 func setAsideRow(s models.SetAside) map[string]any {
 	return map[string]any{
 		"id": s.ID, "name": s.Name, "kind": s.Kind, "amount": dollars(s.Amount), "every": s.Every, "unit": s.Unit,
-		"next_due": s.NextDue, "variable": s.Variable, "member_id": s.MemberID, "notes": s.Notes, "archived": s.ArchivedAt != nil,
+		"next_due": s.NextDue, "variable": s.Variable, "member_id": s.MemberID, "card_id": s.CardID, "notes": s.Notes, "archived": s.ArchivedAt != nil,
 	}
 }
 

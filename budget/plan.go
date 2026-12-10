@@ -31,6 +31,8 @@ type SetAside struct {
 	Repeat Repeat
 	// MemberID pays for it alone; 0 shares it across everyone's paychecks.
 	MemberID int64
+	// CardID is the card it's charged to, or 0 when the account pays it directly.
+	CardID int64
 	// Since is when saving for a one-time goal began, for its "should have now".
 	Since date.Date
 }
@@ -40,6 +42,8 @@ type Input struct {
 	Today     date.Date
 	Members   []Member
 	SetAsides []SetAside
+	// Cards are the credit cards the account pays off.
+	Cards []Card
 	// Balance is what was in the bills account at the end of BalanceOn, after that day's payday
 	// and bills.
 	Balance   Cents
@@ -97,6 +101,7 @@ type Plan struct {
 	Timeline  []Event         `json:"timeline"`
 	SetAsides []SetAsideState `json:"set_asides"`
 	Months    []MonthTotal    `json:"months"`
+	Cards     []CardState     `json:"cards"`
 }
 
 // Transfer is what one member moves to bills on their next payday.
@@ -144,8 +149,10 @@ type Event struct {
 	Label   string    `json:"label"`
 	Amount  Cents     `json:"amount"`
 	Balance Cents     `json:"balance"`
-	// ID is the member for a payday and the set-aside for a due date.
+	// ID is the member for a payday, the set-aside for a due date, and the card for a card payment.
 	ID int64 `json:"id"`
+	// Card marks a card's autopay, which pays every set-aside charged on that statement.
+	Card bool `json:"card"`
 }
 
 // SetAsideState is how one set-aside stands.
@@ -243,6 +250,7 @@ func Calculate(in Input) Plan {
 		}
 	}
 	plan.SetAsides = setAsideStates(in, shares)
+	plan.Cards = cardStates(in)
 	plan.Months = months(in.Today, estimated+nowNeeded, upcoming)
 
 	return plan
@@ -359,7 +367,11 @@ func events(in Input, end date.Date) (Cents, []Event) {
 			all = append(all, Event{Date: day, Kind: PaydayEvent, Label: member.Name, ID: member.ID})
 		}
 	}
+	all = append(all, cardPayments(in, end)...)
 	for _, setAside := range in.SetAsides {
+		if slices.ContainsFunc(in.Cards, func(c Card) bool { return c.ID == setAside.CardID }) {
+			continue
+		}
 		for _, day := range setAside.Repeat.Dues(in.BalanceOn, end) {
 			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: setAside.Amount, ID: setAside.ID})
 		}

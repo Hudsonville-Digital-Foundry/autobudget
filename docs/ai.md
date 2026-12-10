@@ -20,6 +20,7 @@ Clients that take a header instead, such as Claude Code, can use a personal toke
 | `setasides_list`, `setasides_create`, `setasides_update`, `setasides_archive` | Bills and goals. |
 | `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
+| `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays off by autopay. Charge a bill to one with `setasides_update` and `card_id`. |
 | `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, and their direct-deposit splits. |
 
 Amounts go in and come out as dollars, such as `"612.00"`.

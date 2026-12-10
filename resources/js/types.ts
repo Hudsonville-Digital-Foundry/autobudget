@@ -47,7 +47,25 @@ export interface SetAside {
     next_due: string;
     variable: boolean;
     member_id: number | null;
+    card_id: number | null;
     notes: string | null;
+}
+
+export interface Card {
+    id: number;
+    name: string;
+    close_day: number;
+    due_day: number;
+}
+
+export interface CardState {
+    id: number;
+    name: string;
+    closes_on: string;
+    /** Cents expected on the open statement. */
+    statement: number;
+    payment_on: string;
+    payment: number;
 }
 
 export interface Transfer {
@@ -84,6 +102,8 @@ export interface TimelineEvent {
     amount: number;
     balance: number;
     id: number;
+    /** A card's autopay rather than one bill. */
+    card: boolean;
 }
 
 export interface SetAsideState {
@@ -117,6 +137,7 @@ export interface Plan {
     timeline: TimelineEvent[];
     set_asides: SetAsideState[];
     months: MonthTotal[];
+    cards: CardState[];
 }
 
 export interface CheckIn {

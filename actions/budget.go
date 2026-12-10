@@ -25,6 +25,8 @@ type Budget struct {
 	// ID. A member without one moves money by hand.
 	Deposits  map[int64]int64
 	SetAsides []models.SetAside
+	// Cards are the credit cards the account pays off.
+	Cards []models.Card
 	// LastCheckIn is nil until someone records a balance.
 	LastCheckIn *models.CheckIn
 }
@@ -119,6 +121,11 @@ func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
 		return Budget{}, err
 	}
 
+	b.Cards, err = model.Query[models.Card]().WhereEq("budget_id", account.ID).WhereNull("archived_at").OrderBy("id").Get(ctx)
+	if err != nil {
+		return Budget{}, err
+	}
+
 	checkIn, err := model.Query[models.CheckIn]().WhereEq("budget_id", account.ID).OrderByDesc("on_date").OrderByDesc("id").First(ctx)
 	if err == nil {
 		b.LastCheckIn = &checkIn
@@ -157,6 +164,9 @@ func (b Budget) Input(today date.Date) budget.Input {
 	}
 	for _, setAside := range b.SetAsides {
 		in.SetAsides = append(in.SetAsides, SetAsideInput(setAside))
+	}
+	for _, card := range b.Cards {
+		in.Cards = append(in.Cards, budget.Card{ID: card.ID, Name: card.Name, CloseDay: card.CloseDay, DueDay: card.DueDay})
 	}
 
 	return in
@@ -206,6 +216,9 @@ func SetAsideInput(s models.SetAside) budget.SetAside {
 	}
 	if s.MemberID != nil {
 		setAside.MemberID = *s.MemberID
+	}
+	if s.CardID != nil {
+		setAside.CardID = *s.CardID
 	}
 
 	return setAside

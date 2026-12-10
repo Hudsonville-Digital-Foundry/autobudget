@@ -29,7 +29,9 @@ type SetAsideDetails struct {
 	NextDue  date.Date
 	Variable bool
 	MemberID *int64
-	Notes    *string
+	// CardID is the card it's charged to; nil or 0 when the account pays it directly.
+	CardID *int64
+	Notes  *string
 }
 
 // Problem is a mistake in what someone entered, worded for them, on the field it concerns.
@@ -58,6 +60,9 @@ func (d SetAsideDetails) Check(b Budget) error {
 	if d.MemberID != nil && *d.MemberID != 0 && !slices.ContainsFunc(b.Members, func(m models.Member) bool { return m.ID == *d.MemberID }) {
 		return &Problem{"member_id", "Choose a paycheck that pays into this budget, or share it."}
 	}
+	if d.CardID != nil && *d.CardID != 0 && !slices.ContainsFunc(b.Cards, func(c models.Card) bool { return c.ID == *d.CardID }) {
+		return &Problem{"card_id", "Choose a card this budget pays, or pay it from the account."}
+	}
 
 	return nil
 }
@@ -67,14 +72,11 @@ func (d SetAsideDetails) repeat() budget.Repeat {
 }
 
 func (d SetAsideDetails) values() db.Values {
-	memberID := d.MemberID
-	if memberID != nil && *memberID == 0 {
-		memberID = nil
-	}
+	memberID, cardID := zeroNil(d.MemberID), zeroNil(d.CardID)
 
 	return db.Values{
 		"name": strings.TrimSpace(d.Name), "kind": d.Kind, "amount": d.Amount, "every": max(d.Every, 1), "unit": d.Unit,
-		"next_due": d.NextDue, "variable": d.Variable, "member_id": memberID, "notes": blankNil(d.Notes),
+		"next_due": d.NextDue, "variable": d.Variable, "member_id": memberID, "card_id": cardID, "notes": blankNil(d.Notes),
 	}
 }
 
@@ -82,7 +84,7 @@ func (d SetAsideDetails) values() db.Values {
 func DetailsOf(s models.SetAside) SetAsideDetails {
 	return SetAsideDetails{
 		Name: s.Name, Kind: s.Kind, Amount: s.Amount, Every: s.Every, Unit: s.Unit, NextDue: s.NextDue,
-		Variable: s.Variable, MemberID: s.MemberID, Notes: s.Notes,
+		Variable: s.Variable, MemberID: s.MemberID, CardID: s.CardID, Notes: s.Notes,
 	}
 }
 
@@ -209,10 +211,7 @@ func (d SetAsideDetails) Model() models.SetAside {
 func applyDetails(s *models.SetAside, d SetAsideDetails) {
 	s.Name, s.Kind, s.Amount, s.Every, s.Unit, s.NextDue = d.Name, d.Kind, d.Amount, max(d.Every, 1), d.Unit, d.NextDue
 	s.Variable, s.Notes = d.Variable, d.Notes
-	s.MemberID = d.MemberID
-	if s.MemberID != nil && *s.MemberID == 0 {
-		s.MemberID = nil
-	}
+	s.MemberID, s.CardID = zeroNil(d.MemberID), zeroNil(d.CardID)
 }
 
 func totals(plan budget.Plan) Totals {
@@ -222,6 +221,14 @@ func totals(plan budget.Plan) Totals {
 	}
 
 	return t
+}
+
+func zeroNil(id *int64) *int64 {
+	if id == nil || *id == 0 {
+		return nil
+	}
+
+	return id
 }
 
 func blankNil(s *string) *string {

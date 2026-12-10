@@ -44,8 +44,41 @@ func demo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := rewardsCard(ctx, user); err != nil {
+		return err
+	}
 
 	return escrow(ctx, user, today)
+}
+
+// rewardsCard charges the internet and Prime to a card the bills account pays off.
+func rewardsCard(ctx context.Context, user *models.User) error {
+	account, err := actions.CurrentBudget(ctx, user, 0)
+	if err != nil {
+		return err
+	}
+	b, err := actions.LoadBudget(ctx, account)
+	if err != nil {
+		return err
+	}
+	card, err := actions.CreateCard(ctx, b, actions.CardDetails{Name: "Rewards Visa", CloseDay: 20, DueDay: 15})
+	if err != nil {
+		return err
+	}
+
+	b.Cards = append(b.Cards, card)
+	for _, setAside := range b.SetAsides {
+		if setAside.Name != "Internet" && setAside.Name != "Prime" {
+			continue
+		}
+		details := actions.DetailsOf(setAside)
+		details.CardID = &card.ID
+		if _, err := actions.UpdateSetAside(ctx, b, setAside, details); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // escrow is a second budget for the house: Sam's paycheck sends a fixed split to its own account.

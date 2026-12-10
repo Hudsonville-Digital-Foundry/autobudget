@@ -54,7 +54,7 @@ This repository is Autobudget, a budgeting app that runs a household's bills acc
 
 - Keep it simple. One household per sign-up, several members (paychecks) and logins per household. No categories, no transaction tracking in the core.
 - The math lives in `budget/` and nothing else does math: handlers, tools, and pages call `budget.Calculate` through `actions.PlanFor` and show what it returns. Amounts are integer cents (`budget.Cents`) everywhere in Go and in page props; forms and AI tools take dollars as decimal strings and convert with `actions.Cents`.
-- Every change a person can make in the UI has an AI tool in `tools/`, named `<area>_<verb>` (areas: budget, budgets, setasides, checkins, members, cushion). `tests/feature/tool_coverage_test.go` fails when a route that changes something has no tool listed in `toolsFor` (or a reason in `withoutTools`).
+- Every change a person can make in the UI has an AI tool in `tools/`, named `<area>_<verb>` (areas: budget, budgets, cards, setasides, checkins, members, cushion). `tests/feature/tool_coverage_test.go` fails when a route that changes something has no tool listed in `toolsFor` (or a reason in `withoutTools`).
 - SQLite is the default database and PostgreSQL is supported. Tests run on both in CI: `DATABASE_URL=sqlite:storage/test.sqlite go test ./...` and `DATABASE_URL=postgres://... go test ./...`. Raw SQL must work on both.
 - Copy rules for anything a person reads: plain words (set-aside, cushion, catch-up, on track), no em dashes, no "not X, but Y" phrasing.
 

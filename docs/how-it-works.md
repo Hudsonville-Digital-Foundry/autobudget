@@ -20,6 +20,10 @@ A household can run more than one account this way, such as the bills account, a
 
 When part of a paycheck lands in a budget's account by itself, give that paycheck's direct-deposit split on the budget. The plan counts the split as arriving every payday: catch-up is only what has to be moved by hand on top, and a split above the steady transfer puts the account ahead. When a split no longer matches the steady transfer, the home page says to raise or lower it to that amount.
 
+## Credit cards
+
+A budget can pay off credit cards in full by autopay, for example a rewards card that carries the bills. Give each card the day its statement closes and the day its autopay runs. A bill charged to a card leaves the account on the autopay after the statement it lands on, so the plan makes sure the money is there for that payment and not on the day the bill is charged. The yearly cost, and so the steady transfer, doesn't change. Bills and goals shows each card's expected statement and next autopay.
+
 ## The steady transfer
 
 Each set-aside costs a fixed amount per year: the amount times how often it comes due (a weekly bill 52 times, a bill every 6 months twice). The yearly cost is divided across paychecks:

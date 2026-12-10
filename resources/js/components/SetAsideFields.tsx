@@ -1,18 +1,23 @@
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui';
 import type { SetAsideDraft } from '@/lib/drafts';
-import type { Member, Unit } from '@/types';
+import type { Card, Member, Unit } from '@/types';
 
-/** The fields of a bill or goal. Members, when given, let it be paid from one person's checks. */
+/**
+ * The fields of a bill or goal. Members, when given, let it be paid from one person's checks, and
+ * cards let it be charged to a card the account pays off.
+ */
 export default function SetAsideFields({
     draft,
     onChange,
     errors,
     members,
+    cards = [],
 }: {
     draft: SetAsideDraft;
     onChange: (draft: SetAsideDraft) => void;
     errors: Record<string, string>;
     members?: Member[];
+    cards?: Card[];
 }) {
     const set = (changes: Partial<SetAsideDraft>) => onChange({ ...draft, ...changes });
     const goal = draft.kind === 'goal';
@@ -84,6 +89,22 @@ export default function SetAsideFields({
                         {members.map((member) => (
                             <option key={member.id} value={member.id}>
                                 {member.name}'s paychecks
+                            </option>
+                        ))}
+                    </Select>
+                </Field>
+            )}
+            {cards.length > 0 && !goal && (
+                <Field
+                    label="Paid with"
+                    error={errors.card_id}
+                    hint={draft.card_id ? 'It leaves the account when the card autopays.' : undefined}
+                >
+                    <Select value={draft.card_id} onChange={(e) => set({ card_id: e.target.value })}>
+                        <option value="">This account directly</option>
+                        {cards.map((card) => (
+                            <option key={card.id} value={card.id}>
+                                {card.name}
                             </option>
                         ))}
                     </Select>

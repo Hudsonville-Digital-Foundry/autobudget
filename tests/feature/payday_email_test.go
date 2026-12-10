@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
@@ -19,6 +20,7 @@ func TestPaydayEmailGoesOutOnceOnTheMorningOfPayday(t *testing.T) {
 	emails := mailtest.New(c)
 	user := tests.Household(t, c)
 	sam := tests.Members(t, c, user)[0]
+	optIn(t, c)
 
 	// The household is in UTC, and Sam is paid in 4 days.
 	payday := sam.NextPayday.In(time.UTC)
@@ -49,20 +51,62 @@ func TestPaydayEmailGoesOutOnceOnTheMorningOfPayday(t *testing.T) {
 	emails.AssertSentTimes[mails.Payday](1)
 }
 
-func TestPaydayEmailsCanBeTurnedOff(t *testing.T) {
+func TestPaydayEmailsAreOffUntilSomeoneTurnsThemOn(t *testing.T) {
 	c := tests.New(t)
 	emails := mailtest.New(c)
 	user := tests.Household(t, c)
 	sam := tests.Members(t, c, user)[0]
-
-	c.ActingAs(user).From("/settings").PutJSON("/settings/emails", map[string]any{"payday_emails": false}).AssertRedirectBack()
 	c.AssertDatabaseHas("users", db.Values{"id": user.ID, "payday_emails": false})
 
 	c.TravelTo(sam.NextPayday.In(time.UTC).Add(9 * time.Hour))
 	if sent, err := actions.SendPaydayReminders(c.Context()); err != nil || sent != 0 {
-		t.Fatalf("sent %d, %v; want none", sent, err)
+		t.Fatalf("sent %d, %v; want none while off", sent, err)
 	}
 	emails.AssertNothingSent()
+
+	c.ActingAs(user).From("/settings").PutJSON("/settings/emails", map[string]any{"payday_emails": true}).AssertRedirectBack()
+	c.AssertDatabaseHas("users", db.Values{"id": user.ID, "payday_emails": true})
+	c.ActingAs(user).From("/settings").PutJSON("/settings/emails", map[string]any{"payday_emails": false}).AssertRedirectBack()
+	c.AssertDatabaseHas("users", db.Values{"id": user.ID, "payday_emails": false})
+}
+
+func TestNoPaydayEmailWhenTheSplitCoversEverything(t *testing.T) {
+	c := tests.New(t)
+	emails := mailtest.New(c)
+	user := tests.Household(t, c)
+	sam := tests.Members(t, c, user)[0]
+	optIn(t, c)
+
+	c.TravelTo(sam.NextPayday.In(time.UTC).Add(9 * time.Hour))
+	account, err := actions.CurrentBudget(c.Context(), user, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, plan, err := actions.PlanFor(c.Context(), account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Check in with plenty in the account, then set Sam's split to exactly the steady transfer.
+	yesterday := b.Today(c.Context()).AddDays(-1)
+	if _, _, err := actions.RecordCheckIn(c.Context(), b, &user.ID, plan.EstimatedBalance+1_000_000, yesterday, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, _, err = actions.PlanFor(c.Context(), account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steady := plan.Transfers[0].Steady
+	if _, err := actions.UpdateBudget(c.Context(), user, b, actions.BudgetDetails{
+		Name: account.Name, Deposits: []actions.DepositDetails{{MemberID: sam.ID, Amount: &steady}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if sent, err := actions.SendPaydayReminders(c.Context()); err != nil || sent != 0 {
+		t.Fatalf("sent %d, %v; want nothing when the split covers it", sent, err)
+	}
+	emails.AssertNothingSent()
+	c.AssertDatabaseHas("budgets", db.Values{"id": account.ID, "reminded_on": sam.NextPayday})
 }
 
 func TestAPrivateBudgetsPaydayEmailGoesOnlyToItsOwner(t *testing.T) {
@@ -74,6 +118,7 @@ func TestAPrivateBudgetsPaydayEmailGoesOnlyToItsOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	optIn(t, c)
 	split := int64(10000)
 	if _, err := actions.CreateBudget(c.Context(), &partner, actions.BudgetDetails{
 		Name: "Mine", Private: true, Deposits: []actions.DepositDetails{{MemberID: sam.ID, Amount: &split}},
@@ -98,4 +143,12 @@ func TestAPrivateBudgetsPaydayEmailGoesOnlyToItsOwner(t *testing.T) {
 		}
 	}
 	emails.AssertSentTimes[mails.Payday](2)
+}
+
+// optIn turns the payday email on for every login so far.
+func optIn(t *testing.T, c *laraveltest.Client) {
+	t.Helper()
+	if _, err := db.Table("users").Update(c.Context(), db.Values{"payday_emails": true}); err != nil {
+		t.Fatal(err)
+	}
 }

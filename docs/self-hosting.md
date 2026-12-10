@@ -22,7 +22,7 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `TRUSTED_PROXIES` | empty | The reverse proxy's addresses or networks, so the app sees https. |
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
 | `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
-| `MAIL_MAILER` | `log` | `smtp` sends the payday email. `log` only writes it to the log. See below. |
+| `MAIL_MAILER` | `log` | `smtp` sends the optional payday email. `log` only writes it to the log. See below. |
 | `SEED_DEMO_DATA` | `false` | Loads a sample household on first start (`demo@autobudget.test`, password `password`). |
 
 ## Single sign-on with Pocket ID
@@ -43,7 +43,7 @@ Single sign-on only signs in logins that already exist; it never creates a house
 
 ## Payday email
 
-On the morning of each payday (7 a.m. in the household's time zone), Autobudget emails each login what to move into each budget they can see, any card autopay in the next 10 days, and any direct-deposit split to change. The app sends it from its own clock while `serve` runs, so no scheduler or worker is needed. Each person can turn it off in **Settings**. To send it, set:
+Direct-deposit splits normally do the work, so the payday email is off unless a person turns it on in **Settings**. When it's on, it goes out on the morning of a payday (7 a.m. in the household's time zone) only if that payday needs a hand: money to move yourself, money needed now, or a direct-deposit split to change. The app sends it from its own clock while `serve` runs, so no scheduler or worker is needed. To send it, set:
 
 | Variable | Example |
 | --- | --- |

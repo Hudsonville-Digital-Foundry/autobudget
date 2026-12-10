@@ -56,7 +56,7 @@ After a payday, enter what the account holds. The plan starts from that number, 
 
 ## Payday email
 
-On the morning of a payday, each login gets one email with what to move into each budget they can see (a private budget goes only to its owner), the status, any card autopay in the next 10 days, and any direct-deposit split to raise or lower. The button opens the check-in. Anyone can turn it off in Settings.
+Direct-deposit splits are meant to do the work, so nobody has to act on a normal payday. The payday email is off by default. Anyone can turn it on in Settings, and then it goes out on the morning of a payday only when that payday needs a hand: a transfer the split doesn't cover, money needed now, or a split to raise or lower. It covers each budget the person can see (a private budget goes only to its owner) and also lists any card autopay in the next 10 days.
 
 ## Trying a change
 

@@ -23,7 +23,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.PaydayEmails {
-		return web.Back().With("status", "Payday emails are on.")
+		return web.Back().With("status", "You'll get an email when a payday needs a hand.")
 	}
 	return web.Back().With("status", "Payday emails are off.")
 }

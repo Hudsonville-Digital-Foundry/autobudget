@@ -192,7 +192,7 @@ export default function Household({
 
                 <Panel
                     title="Payday email"
-                    description="On the morning of each payday, an email with what to move and where. It covers the budgets you can see."
+                    description="Your direct-deposit splits do the work, so this is off unless you want it. When it's on, you get an email on the morning of a payday only if something needs a hand: money to move yourself, a split to change, or a shortfall."
                 >
                     <label className="flex items-center gap-2 text-sm">
                         <Checkbox
@@ -205,7 +205,7 @@ export default function Household({
                                 )
                             }
                         />
-                        Email me on payday
+                        Email me when a payday needs something from me
                     </label>
                 </Panel>
 

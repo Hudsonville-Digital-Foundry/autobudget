@@ -20,8 +20,10 @@ const ReminderHour = 7
 // cardNoticeDays is how far ahead a payday email mentions a card's autopay.
 const cardNoticeDays = 10
 
-// SendPaydayReminders emails each login, once on the morning of a payday, what to move into each
-// budget they can see that has a payday today. It returns how many emails it sent. Running it
+// SendPaydayReminders emails each login who asked for it, once on the morning of a payday, about
+// each budget they can see where today's payday needs a hand: money to move yourself, money
+// needed now, or a direct-deposit split to change. When the splits cover everything, it stays
+// quiet. It returns how many emails it sent. Running it
 // again the same day sends nothing new, so it can run as often as it likes.
 func SendPaydayReminders(ctx context.Context) (int, error) {
 	households, err := model.Query[models.Household]().OrderBy("id").Get(ctx)
@@ -63,13 +65,20 @@ func remindHousehold(ctx context.Context, household models.Household) (int, erro
 		if err != nil {
 			return 0, err
 		}
-		if summary, ok := paydaySummary(account, plan, today); ok {
+		summary, ok := paydaySummary(account, plan, today)
+		if !ok {
+			continue
+		}
+		reminded = append(reminded, account.ID)
+		if summary.NeedsAction() {
 			due[account.ID] = summary
-			reminded = append(reminded, account.ID)
 		}
 	}
-	if len(reminded) == 0 {
-		return 0, nil
+	if len(due) == 0 {
+		if len(reminded) > 0 {
+			_, err = db.Table("budgets").WhereIn("id", reminded).Update(ctx, db.Values{"reminded_on": today, "updated_at": date.Now(ctx)})
+		}
+		return 0, err
 	}
 
 	users, err := model.Query[models.User]().WhereEq("household_id", household.ID).WhereEq("payday_emails", true).OrderBy("id").Get(ctx)

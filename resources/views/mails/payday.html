@@ -2,7 +2,7 @@
 
 {{define "content"}}
 <h1>Payday, {{.Day}}</h1>
-<p>Good morning, {{.Name}}. Here's what today's paycheck needs to do.</p>
+<p>Good morning, {{.Name}}. Your direct-deposit splits don't cover everything today, so here's what needs a hand.</p>
 {{range .Budgets}}
 {{template "mail::panel" (render "budget" .)}}
 {{end}}
@@ -19,4 +19,4 @@
 {{range .Splits}}{{.Line}}<br>{{end}}
 {{end}}
 
-{{define "subcopy"}}You get this email on each payday. Turn it off in Autobudget under Settings.{{end}}
+{{define "subcopy"}}You get this email only when a payday needs something from you. Turn it off in Autobudget under Settings.{{end}}

@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/mail"
 )
 
-// Payday is the morning-of-payday email: what to move into each budget with a payday today.
+// Payday is the morning-of-payday email, sent only when a payday needs a hand.
 type Payday struct {
 	Name    string
 	On      date.Date
@@ -49,7 +49,7 @@ type PaydaySplit struct {
 }
 
 func (m Payday) Build() mail.Message {
-	subject := "Payday: what to move today"
+	subject := "Payday: something needs a hand"
 	if len(m.Budgets) == 1 && len(m.Budgets[0].Transfers) == 1 && m.Budgets[0].Transfers[0].ByHand > 0 {
 		subject = "Payday: move " + Money(m.Budgets[0].Transfers[0].ByHand) + " to " + m.Budgets[0].Name
 	}
@@ -59,6 +59,21 @@ func (m Payday) Build() mail.Message {
 
 // Day is the date as people say it, such as Friday, December 11.
 func (m Payday) Day() string { return m.On.Format("Monday, January 2") }
+
+// NeedsAction is whether the payday asks anything of a person. When every paycheck's split covers
+// its transfer, nothing is short, and no split needs changing, it doesn't.
+func (b PaydayBudget) NeedsAction() bool {
+	if b.NeededNow > 0 || len(b.Splits) > 0 {
+		return true
+	}
+	for _, transfer := range b.Transfers {
+		if transfer.ByHand > 0 {
+			return true
+		}
+	}
+
+	return false
+}
 
 // StatusText says how the budget stands in a few words.
 func (b PaydayBudget) StatusText() string {

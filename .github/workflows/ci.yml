@@ -1,0 +1,149 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+    pull-requests: read
+
+# Jobs run on the runner named by the org variable CI_RUNNER (the lab's `hdf-lab` scale set),
+# or on GitHub's ubuntu-latest when it isn't set. The lab runner has Docker, git, and curl but no
+# preinstalled toolchains, so jobs install what they need.
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    # Finds which parts of the repository changed, so jobs for untouched parts are skipped.
+    changes:
+        name: Find changes
+        runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+        outputs:
+            go: ${{ steps.filter.outputs.go }}
+            frontend: ${{ steps.filter.outputs.frontend }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dorny/paths-filter@v4
+              id: filter
+              with:
+                  predicate-quantifier: some-with-excludes
+                  # Go runs for anything that isn't plainly frontend, docs, or repository metadata.
+                  filters: |
+                      go:
+                          - '**'
+                          - '!docs/**'
+                          - '!**/*.md'
+                          - '!LICENSE'
+                          - '!.agents/**'
+                          - '!.github/workflows/image.yml'
+                          - '!resources/js/**'
+                          - '!resources/css/**'
+                          - '!public/**'
+                          - '!package.json'
+                          - '!package-lock.json'
+                          - '!tsconfig.json'
+                          - '!vite.config.ts'
+                          - '!Dockerfile'
+                          - '!.dockerignore'
+                          - '!docker/**'
+                          - '!docker-compose.yml'
+                      frontend:
+                          - 'resources/js/**'
+                          - 'resources/css/**'
+                          - 'public/**'
+                          - 'package.json'
+                          - 'package-lock.json'
+                          - 'tsconfig.json'
+                          - 'vite.config.ts'
+                          - '.github/workflows/ci.yml'
+
+    # SQLite is the default, and PostgreSQL is supported, so the tests run on both.
+    go:
+        name: Go (${{ matrix.database }})
+        needs: changes
+        if: needs.changes.outputs.go == 'true'
+        runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                database: [sqlite, postgres]
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: autobudget
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            DATABASE_URL: ${{ matrix.database == 'sqlite' && 'sqlite:storage/test.sqlite' || 'postgres://postgres:password@127.0.0.1:5432/autobudget' }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v6
+              with:
+                  go-version-file: go.mod
+
+            - name: Check formatting
+              run: test -z "$(gofmt -l . | tee /dev/stderr)"
+
+            - name: Vet
+              run: go vet ./...
+
+            - name: Test
+              run: go test ./...
+
+    frontend:
+        name: Frontend
+        needs: changes
+        if: needs.changes.outputs.frontend == 'true'
+        runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Typecheck
+              run: npm run types:check
+
+            - name: Lint and format
+              run: npm run check
+
+            - name: Build assets
+              run: npm run build
+
+    # The one check branch protection requires. It always runs and passes when every job above
+    # passed or was skipped, so a pull request that skips jobs can still merge.
+    ci-ok:
+        name: CI ok
+        if: always()
+        needs: [changes, go, frontend]
+        runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+        steps:
+            - name: Check the jobs
+              env:
+                  RESULTS: ${{ join(needs.*.result, ' ') }}
+              run: |
+                  echo "Results: $RESULTS"
+                  for result in $RESULTS; do
+                      case "$result" in
+                          success | skipped) ;;
+                          *) echo "::error::A required job ended as $result."; exit 1 ;;
+                      esac
+                  done

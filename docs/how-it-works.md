@@ -1,0 +1,47 @@
+# How it works
+
+Autobudget runs a bills account the way a mortgage servicer runs an escrow account. Money for every bill and goal goes into one account on payday, the bills come out of it when they're due, and the app works out the transfer that keeps the account from ever running short.
+
+## Set-asides
+
+Everything the account pays for is a set-aside. A set-aside is either a bill (rent, car insurance, the water bill every three months) or a goal (new tires by June, holiday gifts). Each has an amount and a due date, and repeats every so many weeks, months, or years, or happens once.
+
+A bill whose amount changes, such as electric, is marked as varying. Enter a typical or high month; the cushion absorbs the difference.
+
+## Paychecks
+
+Each member of the household has a pay schedule: every week, every two weeks, twice a month (two days of the month, with "last day" allowed), or once a month. A payday that falls on a weekend moves to the Friday before for twice-a-month and monthly schedules. Weekly and every-two-weeks schedules count from the next payday.
+
+## The steady transfer
+
+Each set-aside costs a fixed amount per year: the amount times how often it comes due (a weekly bill 52 times, a bill every 6 months twice). The yearly cost is divided across paychecks:
+
+- A set-aside assigned to one member is paid from that member's checks only.
+- A shared set-aside splits by take-home pay when every member's take-home pay is known, and evenly otherwise.
+- Each member's share is divided by their paychecks per year (52, 26, 24, or 12).
+
+That is the steady transfer: what each member moves every payday once the account is caught up. A one-time goal adds nothing to the steady transfer; it's saved as catch-up over the paydays before it.
+
+## The cushion
+
+The account keeps a cushion on top of what the bills need, for a bill that comes in high or a transfer that's late. By default it's one month of recurring set-asides and follows them as they change. A household can set its own amount instead. A new cushion builds over six paychecks rather than all at once.
+
+## The projection and catch-up
+
+The plan walks the next 400 days of paydays and due dates, starting from the last balance a person entered (a check-in) and assuming every planned transfer since then went in. Where the balance would dip below the cushion, the shortfall is spread across the paydays before that date as catch-up, as evenly as possible, so the transfer starts higher and tapers off. When a bill is due before the next payday and the account can't cover it, the plan says how much to move right away.
+
+Weekly and every-two-weeks bills are projected on every date they fall due, so the projection and the steady transfer always agree.
+
+## Status
+
+- **On track**: the account has what it needs and the plan carries no catch-up.
+- **Catching up**: some paychecks carry catch-up. The amount shown is the total still to come.
+- **Ahead**: the account holds more than it needs at its lowest point in the next year (by more than a dollar). That extra can come out or stay as a bigger cushion.
+
+## Check-ins
+
+After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show.
+
+## Trying a change
+
+Before saving a new or changed set-aside, the edit dialog shows how the steady transfers would change. The `budget_try_change` AI tool does the same for Claude.

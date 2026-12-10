@@ -1,0 +1,528 @@
+package budget
+
+import (
+	"cmp"
+	"math"
+	"slices"
+
+	"go.laravel.com/date"
+)
+
+// Member is one person whose paychecks feed the bills account.
+type Member struct {
+	ID   int64
+	Name string
+	Pay  PaySchedule
+	// TakeHome is one paycheck after taxes, or 0 when unknown. When everyone's is known, shared
+	// set-asides split by income; otherwise they split evenly.
+	TakeHome Cents
+}
+
+// SetAside is a bill or goal: an amount, and when it's due.
+type SetAside struct {
+	ID     int64
+	Name   string
+	Amount Cents
+	Repeat Repeat
+	// MemberID pays for it alone; 0 shares it across everyone's paychecks.
+	MemberID int64
+	// Since is when saving for a one-time goal began, for its "should have now".
+	Since date.Date
+}
+
+// Input is everything a plan needs.
+type Input struct {
+	Today     date.Date
+	Members   []Member
+	SetAsides []SetAside
+	// Balance is what was in the bills account at the end of BalanceOn, after that day's payday
+	// and bills.
+	Balance   Cents
+	BalanceOn date.Date
+	// Cushion is the extra kept in the account. Nil means one month of recurring set-asides.
+	Cushion *Cents
+}
+
+const (
+	// horizonDays is how far ahead the plan looks: a year, plus room for one more due date.
+	horizonDays = 400
+	// timelineDays is how far ahead the home timeline lists events.
+	timelineDays = 60
+	// cushionPaychecks is how many paychecks it takes to build the cushion from nothing.
+	cushionPaychecks = 6
+	// aheadThreshold keeps a few cents of rounding from reading as "ahead".
+	aheadThreshold Cents = 100
+)
+
+type Status string
+
+const (
+	OnTrack Status = "on_track"
+	Ahead   Status = "ahead"
+	Short   Status = "short"
+)
+
+// Plan is the answer: what to move each payday, and whether the account is on track.
+type Plan struct {
+	Status Status `json:"status"`
+	// ShortBy is the catch-up still to come, including NowNeeded. AheadBy is what the account holds
+	// beyond what it needs at its lowest point in the next year.
+	ShortBy Cents `json:"short_by"`
+	AheadBy Cents `json:"ahead_by"`
+	// NowNeeded is money that must go in before the next payday, because a due date comes first.
+	NowNeeded Cents `json:"now_needed"`
+
+	EstimatedBalance Cents     `json:"estimated_balance"`
+	BalanceOn        date.Date `json:"balance_on"`
+	Cushion          Cents     `json:"cushion"`
+	// CoveredThrough is the last due date today's balance pays for without another paycheck.
+	CoveredThrough *date.Date `json:"covered_through"`
+
+	// Transfers is each member's next transfer.
+	Transfers []Transfer `json:"transfers"`
+	// SteadyTotal is every member's steady amount added up, the "then $X" once catch-up ends.
+	SteadyTotal Cents `json:"steady_total"`
+
+	Paychecks []Paycheck      `json:"paychecks"`
+	Timeline  []Event         `json:"timeline"`
+	SetAsides []SetAsideState `json:"set_asides"`
+	Months    []MonthTotal    `json:"months"`
+}
+
+// Transfer is what one member moves to bills on their next payday.
+type Transfer struct {
+	MemberID int64     `json:"member_id"`
+	Name     string    `json:"name"`
+	Payday   date.Date `json:"payday"`
+	Amount   Cents     `json:"amount"`
+	Steady   Cents     `json:"steady"`
+	// CatchUpPaydays is how many of the member's paydays, starting with this one, carry catch-up.
+	CatchUpPaydays int `json:"catch_up_paydays"`
+}
+
+// Paycheck is one payday in the plan.
+type Paycheck struct {
+	MemberID int64     `json:"member_id"`
+	Date     date.Date `json:"date"`
+	Steady   Cents     `json:"steady"`
+	CatchUp  Cents     `json:"catch_up"`
+	Amount   Cents     `json:"amount"`
+}
+
+type EventKind string
+
+const (
+	PaydayEvent EventKind = "payday"
+	DueEvent    EventKind = "due"
+)
+
+// Event is a payday or due date, with the expected balance after it.
+type Event struct {
+	Date    date.Date `json:"date"`
+	Kind    EventKind `json:"kind"`
+	Label   string    `json:"label"`
+	Amount  Cents     `json:"amount"`
+	Balance Cents     `json:"balance"`
+	// ID is the member for a payday and the set-aside for a due date.
+	ID int64 `json:"id"`
+}
+
+// SetAsideState is how one set-aside stands.
+type SetAsideState struct {
+	ID int64 `json:"id"`
+	// Monthly is its cost averaged over a month, and PerPaycheck what it adds to each member's
+	// steady transfer.
+	Monthly     Cents           `json:"monthly"`
+	PerPaycheck map[int64]Cents `json:"per_paycheck"`
+	NextDue     *date.Date      `json:"next_due"`
+	// ShouldHave is what should already be saved toward the next due date.
+	ShouldHave Cents `json:"should_have"`
+}
+
+// MonthTotal is the projected balance through one calendar month.
+type MonthTotal struct {
+	Month  string `json:"month"`
+	Lowest Cents  `json:"lowest"`
+	End    Cents  `json:"end"`
+}
+
+// Calculate works out the plan.
+//
+// Each member's steady transfer is their share of every set-aside's yearly cost, divided by their
+// paychecks in a year. The plan then walks a year of paydays and due dates, the way a mortgage
+// servicer projects an escrow account: where the balance would dip below the cushion, the
+// shortfall is spread evenly over the paychecks before that date as catch-up.
+func Calculate(in Input) Plan {
+	shares := sharesOf(in)
+	steady := steadyAmounts(in, shares)
+	cushion := cushionOf(in)
+
+	end := in.Today.AddDays(horizonDays)
+	estimated, upcoming := events(in, end)
+	paydays := paydayIndexes(upcoming)
+
+	nowNeeded, extras := catchUp(upcoming, paydays, steady, estimated, cushion)
+
+	plan := Plan{
+		EstimatedBalance: estimated,
+		BalanceOn:        in.BalanceOn,
+		Cushion:          cushion,
+		NowNeeded:        nowNeeded,
+		CoveredThrough:   coveredThrough(upcoming, estimated),
+		Transfers:        []Transfer{},
+		Paychecks:        []Paycheck{},
+		Timeline:         []Event{},
+	}
+	for _, member := range in.Members {
+		plan.SteadyTotal += steady[member.ID]
+	}
+
+	balance := estimated + nowNeeded
+	lowestSpare := balance - cushion
+	timelineEnd := in.Today.AddDays(timelineDays)
+	for i, event := range upcoming {
+		switch event.Kind {
+		case PaydayEvent:
+			catchUp := extras[i]
+			event.Amount = steady[event.ID] + catchUp
+			plan.Paychecks = append(plan.Paychecks, Paycheck{
+				MemberID: event.ID, Date: event.Date, Steady: steady[event.ID], CatchUp: catchUp, Amount: event.Amount,
+			})
+			balance += event.Amount
+			plan.ShortBy += catchUp
+		case DueEvent:
+			balance -= event.Amount
+		}
+		event.Balance = balance
+		lowestSpare = min(lowestSpare, balance-cushion)
+		if !event.Date.After(timelineEnd) {
+			plan.Timeline = append(plan.Timeline, event)
+		}
+		upcoming[i] = event
+	}
+	plan.ShortBy += nowNeeded
+
+	switch {
+	case plan.ShortBy > 0:
+		plan.Status = Short
+	case lowestSpare >= aheadThreshold:
+		plan.Status, plan.AheadBy = Ahead, lowestSpare
+	default:
+		plan.Status = OnTrack
+	}
+
+	plan.Transfers = transfers(in.Members, plan.Paychecks, steady)
+	plan.SetAsides = setAsideStates(in, shares)
+	plan.Months = months(in.Today, estimated+nowNeeded, upcoming)
+
+	return plan
+}
+
+// Steady is each member's steady transfer per paycheck, for comparing two versions of a budget
+// without running the whole plan.
+func Steady(in Input) map[int64]Cents {
+	return steadyAmounts(in, sharesOf(in))
+}
+
+// DefaultCushion is one month of every recurring set-aside.
+func DefaultCushion(setAsides []SetAside) Cents {
+	var yearly float64
+	for _, setAside := range setAsides {
+		yearly += float64(setAside.Amount) * setAside.Repeat.PerYear()
+	}
+
+	return Cents(math.Round(yearly / 12))
+}
+
+func cushionOf(in Input) Cents {
+	if in.Cushion != nil {
+		return max(*in.Cushion, 0)
+	}
+
+	return DefaultCushion(in.SetAsides)
+}
+
+// sharesOf is each set-aside's split across members, as fractions that add up to 1.
+func sharesOf(in Input) map[int64]map[int64]float64 {
+	even := map[int64]float64{}
+	byIncome := map[int64]float64{}
+	var income float64
+	everyoneKnown := true
+	for _, member := range in.Members {
+		even[member.ID] = 1 / float64(len(in.Members))
+		if member.TakeHome <= 0 {
+			everyoneKnown = false
+		}
+		yearly := float64(member.TakeHome) * float64(member.Pay.PerYear())
+		byIncome[member.ID] = yearly
+		income += yearly
+	}
+
+	shared := even
+	if everyoneKnown && income > 0 {
+		for id := range byIncome {
+			byIncome[id] /= income
+		}
+		shared = byIncome
+	}
+
+	shares := map[int64]map[int64]float64{}
+	for _, setAside := range in.SetAsides {
+		if _, ok := even[setAside.MemberID]; ok {
+			shares[setAside.ID] = map[int64]float64{setAside.MemberID: 1}
+		} else {
+			shares[setAside.ID] = shared
+		}
+	}
+
+	return shares
+}
+
+func steadyAmounts(in Input, shares map[int64]map[int64]float64) map[int64]Cents {
+	perYear := map[int64]float64{}
+	for _, setAside := range in.SetAsides {
+		yearly := float64(setAside.Amount) * setAside.Repeat.PerYear()
+		for memberID, share := range shares[setAside.ID] {
+			perYear[memberID] += yearly * share
+		}
+	}
+
+	steady := map[int64]Cents{}
+	for _, member := range in.Members {
+		steady[member.ID] = ceil(perYear[member.ID] / float64(member.Pay.PerYear()))
+	}
+
+	return steady
+}
+
+// events returns the balance estimated for the start of today, and every payday and due date
+// from today to end. Paydays and bills between the last balance and today are assumed to have
+// happened as planned. On one day, the paycheck lands before the bills come out.
+func events(in Input, end date.Date) (Cents, []Event) {
+	all := []Event{}
+	for _, member := range in.Members {
+		for _, day := range member.Pay.Paydays(in.BalanceOn, end) {
+			all = append(all, Event{Date: day, Kind: PaydayEvent, Label: member.Name, ID: member.ID})
+		}
+	}
+	for _, setAside := range in.SetAsides {
+		for _, day := range setAside.Repeat.Dues(in.BalanceOn, end) {
+			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: setAside.Amount, ID: setAside.ID})
+		}
+	}
+	slices.SortStableFunc(all, func(a, b Event) int {
+		if c := cmp.Compare(a.Date.String(), b.Date.String()); c != 0 {
+			return c
+		}
+		if a.Kind != b.Kind {
+			if a.Kind == PaydayEvent {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
+
+	steady := Steady(in)
+	balance := in.Balance
+	upcoming := []Event{}
+	for _, event := range all {
+		if !event.Date.Before(in.Today) {
+			upcoming = append(upcoming, event)
+			continue
+		}
+		if event.Kind == PaydayEvent {
+			balance += steady[event.ID]
+		} else {
+			balance -= event.Amount
+		}
+	}
+
+	return balance, upcoming
+}
+
+func paydayIndexes(upcoming []Event) []int {
+	indexes := []int{}
+	for i, event := range upcoming {
+		if event.Kind == PaydayEvent {
+			indexes = append(indexes, i)
+		}
+	}
+
+	return indexes
+}
+
+// catchUp finds what must go in before the first payday, and the catch-up each payday carries.
+//
+// It projects the balance with steady transfers alone. At each event the balance must stay at or
+// above the floor: zero at first, rising to the full cushion over its first few paychecks. The
+// running worst shortfall is how much catch-up must have gone in by then. Each payday then carries
+// the smallest even amount that meets every deadline still ahead of it, so a shortfall is spread
+// over the paychecks before its due date.
+func catchUp(upcoming []Event, paydays []int, steady map[int64]Cents, start, cushion Cents) (Cents, map[int]Cents) {
+	type deadline struct {
+		index int
+		need  Cents
+	}
+
+	balance := start
+	seen := 0
+	var worst Cents
+	deadlines := []deadline{}
+	for i, event := range upcoming {
+		if event.Kind == PaydayEvent {
+			balance += steady[event.ID]
+			seen++
+		} else {
+			balance -= event.Amount
+		}
+		floor := cushion * Cents(min(seen, cushionPaychecks)) / cushionPaychecks
+		if short := floor - balance; short > worst {
+			worst = short
+			deadlines = append(deadlines, deadline{index: i, need: worst})
+		}
+	}
+
+	var nowNeeded Cents
+	for _, d := range deadlines {
+		if len(paydays) > 0 && d.index >= paydays[0] {
+			break
+		}
+		nowNeeded = d.need
+	}
+
+	extras := map[int]Cents{}
+	var given Cents
+	for p, index := range paydays {
+		var rate float64
+		for _, d := range deadlines {
+			if d.index < index {
+				continue
+			}
+			remaining := float64(d.need - nowNeeded - given)
+			if remaining <= 0 {
+				continue
+			}
+			count := 0
+			for _, other := range paydays[p:] {
+				if other <= d.index {
+					count++
+				}
+			}
+			rate = max(rate, remaining/float64(count))
+		}
+		extras[index] = ceil(rate)
+		given += extras[index]
+	}
+
+	return nowNeeded, extras
+}
+
+// coveredThrough is the last due date the balance pays for, taking bills in date order with no
+// paychecks in between.
+func coveredThrough(upcoming []Event, balance Cents) *date.Date {
+	var covered *date.Date
+	for _, event := range upcoming {
+		if event.Kind != DueEvent {
+			continue
+		}
+		if balance < event.Amount {
+			break
+		}
+		balance -= event.Amount
+		day := event.Date
+		covered = &day
+	}
+
+	return covered
+}
+
+func transfers(members []Member, paychecks []Paycheck, steady map[int64]Cents) []Transfer {
+	next := []Transfer{}
+	for _, member := range members {
+		transfer := Transfer{MemberID: member.ID, Name: member.Name, Steady: steady[member.ID]}
+		found := false
+		for _, paycheck := range paychecks {
+			if paycheck.MemberID != member.ID {
+				continue
+			}
+			if !found {
+				found = true
+				transfer.Payday, transfer.Amount = paycheck.Date, paycheck.Amount
+			}
+			if paycheck.CatchUp == 0 {
+				break
+			}
+			transfer.CatchUpPaydays++
+		}
+		if found {
+			next = append(next, transfer)
+		}
+	}
+
+	return next
+}
+
+func setAsideStates(in Input, shares map[int64]map[int64]float64) []SetAsideState {
+	states := []SetAsideState{}
+	for _, setAside := range in.SetAsides {
+		yearly := float64(setAside.Amount) * setAside.Repeat.PerYear()
+		state := SetAsideState{ID: setAside.ID, Monthly: Cents(math.Round(yearly / 12)), PerPaycheck: map[int64]Cents{}}
+		for _, member := range in.Members {
+			if share := shares[setAside.ID][member.ID]; share > 0 {
+				state.PerPaycheck[member.ID] = ceil(yearly * share / float64(member.Pay.PerYear()))
+			}
+		}
+
+		next, ok := setAside.Repeat.Next(in.Today)
+		if ok {
+			state.NextDue = &next
+			state.ShouldHave = shouldHave(setAside, in.Today, next)
+		}
+		states = append(states, state)
+	}
+
+	return states
+}
+
+// shouldHave is how much of the next due amount should be saved by today, if saving went evenly
+// since the last due date (or, for a one-time goal, since saving began).
+func shouldHave(setAside SetAside, today, next date.Date) Cents {
+	start, ok := setAside.Repeat.Previous(next)
+	if !ok {
+		start = setAside.Since
+	}
+	if start.IsZero() || !start.Before(next) {
+		return 0
+	}
+
+	total := start.DaysUntil(next)
+	elapsed := min(max(start.DaysUntil(today), 0), total)
+
+	return Cents(math.Round(float64(setAside.Amount) * float64(elapsed) / float64(total)))
+}
+
+func months(today date.Date, start Cents, upcoming []Event) []MonthTotal {
+	list := []MonthTotal{}
+	balance := start
+	month := firstOfMonth(today)
+	i := 0
+	for range 12 {
+		next := month.AddMonths(1)
+		current := MonthTotal{Month: month.Format("2006-01"), Lowest: balance}
+		for ; i < len(upcoming) && upcoming[i].Date.Before(next); i++ {
+			balance = upcoming[i].Balance
+			current.Lowest = min(current.Lowest, balance)
+		}
+		current.End = balance
+		list = append(list, current)
+		month = next
+	}
+
+	return list
+}
+
+func ceil(cents float64) Cents {
+	// Round first so 100.0000001 from float division doesn't become 101...
+	return Cents(math.Ceil(math.Round(cents*1e6) / 1e6))
+}

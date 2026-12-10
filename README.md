@@ -1,122 +1,37 @@
 # Autobudget
 
-A budgeting app built around the **two-account method** — split your paycheck into a bills account and a spending account so you always know exactly what you can spend.
+Bills that pay themselves. Autobudget runs a separate bills account the way a mortgage servicer runs an escrow account: tell it when your household gets paid and what you owe, and it works out one number, how much to move to the bills account each payday so every bill and goal is covered on time, even the ones that come once or twice a year.
 
-## How It Works
+- **Set-asides.** Every bill and goal, with its amount and how often it's due.
+- **One number per paycheck.** Several people and pay schedules in one household, with shared bills split by income or evenly.
+- **Catch-up, spread out.** Starting late or coming up short? The shortfall is spread over the paychecks before the bill that needs it.
+- **A cushion.** One month of bills by default, built over six paychecks.
+- **Payday check-in.** Enter the balance; the plan starts from the real number and tells you if you're on track, ahead, or catching up.
+- **AI connections.** An MCP server with tools for Claude to check status, run reports, and make changes.
 
-1. **Add your bills** — recurring expenses at any frequency (weekly through annual)
-2. **Set your payroll** — pay frequency and next pay date
-3. **Get your number** — the app calculates the exact direct deposit amount to cover all bills, spread evenly across paychecks
-4. **Spend the rest** — everything left goes to your spending account, guilt-free
+Read [how it works](docs/how-it-works.md), [self-hosting](docs/self-hosting.md), and [AI connections](docs/ai.md).
 
-No bank connection required. Works with any pay schedule.
+## Quick start
 
-## Features
-
-- **Direct deposit calculator** — converts all bill frequencies to a single per-paycheck amount
-- **Bills management** — track recurring bills with notes, categories, and payment history
-- **Escrow projection** — 12-month forward view of your bills account balance with shortfall warnings
-- **Savings goals** — set targets with automatic per-paycheck contributions folded into your DD amount
-- **Buffer tracking** — build a safety cushion in your bills account
-- **Rolling averages** — track variable bills and get suggestions when your amount drifts
-- **DD round-up** — optionally round your direct deposit to the nearest dollar for cleaner payroll setup
-- **Dark mode** — full light/dark theme support
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16 (App Router, Server Actions, Turbopack) |
-| Language | TypeScript 5.9 |
-| UI | shadcn/ui + Radix UI + Tailwind CSS 4 |
-| Auth | Better Auth (email/password) |
-| Database | PostgreSQL (Neon serverless) |
-| ORM | Drizzle ORM |
-| Testing | Vitest (unit) + Cypress (E2E/component) |
-| Package Manager | Bun |
-
-## Getting Started
-
-### Prerequisites
-
-- [Bun](https://bun.sh) (v1.0+)
-- A [Neon](https://neon.tech) PostgreSQL database (or any PostgreSQL instance)
-
-### Setup
-
-```bash
-# Clone and install
-git clone https://github.com/michaelmcnees/autobudget.git
-cd autobudget
-bun install
-
-# Configure environment
-cp .env.example .env
-# Edit .env with your values (see below)
-
-# Set up database
-bun run db:generate
-bun run db:migrate
-
-# Start dev server
-bun run dev
+```sh
+docker compose up -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Then open http://localhost:8000. Autobudget uses SQLite by default and PostgreSQL if you point `DATABASE_URL` at it.
 
-### Environment Variables
+## Development
 
+Autobudget is built on [Laravel for Go](https://go.laravel.com) with Inertia, React, and Tailwind.
+
+```sh
+cp .env.example .env && go run . key:generate
+npm install && npm run build
+go run . migrate && go run . db:seed   # optional sample household: demo@autobudget.test / password
+go run . serve
 ```
-DATABASE_URL=postgresql://...          # Neon or PostgreSQL connection string
-BETTER_AUTH_SECRET=your-secret-here    # Auth secret (openssl rand -base64 32)
-BETTER_AUTH_URL=http://localhost:3000   # Base URL for auth callbacks
-```
 
-## Scripts
-
-| Command | Description |
-|---------|-------------|
-| `bun run dev` | Start dev server with Turbopack |
-| `bun run build` | Production build |
-| `bun run start` | Start production server |
-| `bun run test` | Run unit tests |
-| `bun run test:watch` | Run tests in watch mode |
-| `bun run cy:run` | Run Cypress E2E tests |
-| `bun run cy:open` | Open Cypress test runner |
-| `bun run db:generate` | Generate Drizzle migrations from schema |
-| `bun run db:migrate` | Apply database migrations |
-| `bun run db:studio` | Open Drizzle Studio (database UI) |
-| `bun run lint` | Run ESLint |
-| `bun run format` | Format code with Prettier |
-| `bun run typecheck` | TypeScript type checking |
-
-## Project Structure
-
-```
-src/
-  app/
-    (auth)/           # Sign-in / sign-up pages
-    (marketing)/      # Landing page
-    app/              # Authenticated app
-      bills/          # Bills CRUD, bulk import, payment history
-      escrow/         # 12-month balance projection
-      goals/          # Savings goals
-      settings/       # Payroll configuration
-      page.tsx        # Dashboard
-    actions/          # Server actions (bills, payments, payroll, goals)
-    api/              # API routes (auth)
-  components/
-    ui/               # shadcn/ui components
-    bill-form.tsx     # Bill creation/edit form
-    top-nav.tsx       # App navigation
-  db/
-    schema/           # Drizzle table definitions
-    migrations/       # Generated SQL migrations
-  lib/
-    budget.ts         # Core calculation engine
-    auth.ts           # Better Auth configuration
-```
+Tests: `DATABASE_URL=sqlite:storage/test.sqlite go test ./...` (CI also runs them on PostgreSQL), `npm run types:check`, `npm run check`.
 
 ## License
 
-Private — not open source.
+AGPL-3.0. A [Hudsonville Digital Foundry](https://hudsonvilledigital.com) project.

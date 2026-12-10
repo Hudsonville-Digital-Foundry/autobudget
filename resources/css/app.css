@@ -1,0 +1,248 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * A button, checkbox, or note that sits in a row of <Field>s and has no label of its own drops by
+ * one Field label's height, so it lines up with the inputs. Rows of fields align to the top
+ * (items-start), so a hint or error under one field never pushes its neighbours out of line.
+ * Prefix it with the breakpoint where the row stops stacking: md:field-offset.
+ */
+@utility field-offset {
+    margin-top: calc(var(--text-sm) * var(--text-sm--line-height) + var(--spacing) * 1.5);
+}
+
+/*
+ * shadcn/ui theme tokens: a calm teal for money that's handled, amber for catching up.
+ */
+:root {
+    --radius: 0.5rem;
+    --theme-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --theme-font-heading: var(--theme-font-sans);
+
+    --background: #fafaf9;
+    --foreground: #1c1917;
+    --card: #ffffff;
+    --card-foreground: #1c1917;
+    --popover: #ffffff;
+    --popover-foreground: #1c1917;
+    --primary: #0f766e;
+    --primary-foreground: #ffffff;
+    --secondary: #f5f5f4;
+    --secondary-foreground: #292524;
+    --muted: #f5f5f4;
+    --muted-foreground: #57534e;
+    --accent: #f5f5f4;
+    --accent-foreground: #292524;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+    --success: #15803d;
+    --success-foreground: #ffffff;
+    --warning: #b45309;
+    --warning-foreground: #ffffff;
+    --info: #0369a1;
+    --info-foreground: #ffffff;
+    --border: #e7e5e4;
+    --input: #d6d3d1;
+    --ring: #0f766e;
+    --sidebar: #1c1917;
+    --sidebar-foreground: #e7e5e4;
+    --sidebar-primary: #0f766e;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #44403c;
+    --sidebar-accent-foreground: #e7e5e4;
+    --sidebar-border: #292524;
+    --sidebar-ring: #0f766e;
+}
+
+.dark {
+    --background: #0c0a09;
+    --foreground: #fafaf9;
+    --card: #1c1917;
+    --card-foreground: #fafaf9;
+    --popover: #1c1917;
+    --popover-foreground: #fafaf9;
+    --primary: #2dd4bf;
+    --primary-foreground: #1c1917;
+    --secondary: #292524;
+    --secondary-foreground: #fafaf9;
+    --muted: #292524;
+    --muted-foreground: #a8a29e;
+    --accent: #292524;
+    --accent-foreground: #fafaf9;
+    --destructive: #f87171;
+    --destructive-foreground: #1c1917;
+    --success: #4ade80;
+    --success-foreground: #1c1917;
+    --warning: #fbbf24;
+    --warning-foreground: #1c1917;
+    --info: #38bdf8;
+    --info-foreground: #1c1917;
+    --border: #292524;
+    --input: #44403c;
+    --ring: #2dd4bf;
+    --sidebar: #1c1917;
+    --sidebar-foreground: #f5f5f4;
+    --sidebar-primary: #2dd4bf;
+    --sidebar-primary-foreground: #1c1917;
+    --sidebar-accent: #292524;
+    --sidebar-accent-foreground: #f5f5f4;
+    --sidebar-border: #292524;
+    --sidebar-ring: #2dd4bf;
+}
+
+@theme inline {
+    --font-sans: var(--theme-font-sans);
+    --font-heading: var(--theme-font-heading);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    html {
+        color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    body {
+        @apply bg-background font-sans text-foreground;
+    }
+
+    h1,
+    h2,
+    h3 {
+        font-family: var(--theme-font-heading);
+    }
+}
+
+/*
+ * Motion. Short and quiet: things fade and settle into place rather than fly in. Everyone who asks
+ * their device for reduced motion gets none of it.
+ */
+@theme {
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --animate-fade-in: fade-in 160ms var(--ease-out-soft) both;
+    --animate-pop-in: pop-in 180ms var(--ease-out-soft) both;
+    --animate-slide-up: slide-up 220ms var(--ease-out-soft) both;
+    --animate-slide-in-left: slide-in-left 220ms var(--ease-out-soft) both;
+    --animate-page-in: page-in 200ms var(--ease-out-soft) backwards;
+    --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+    --animate-flash: flash 1.2s var(--ease-out-soft) both;
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+    @keyframes pop-in {
+        from {
+            opacity: 0;
+            transform: translateY(4px) scale(0.98);
+        }
+    }
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+    }
+    @keyframes slide-in-left {
+        from {
+            transform: translateX(-100%);
+        }
+    }
+    @keyframes page-in {
+        from {
+            opacity: 0;
+            transform: translateY(3px);
+        }
+    }
+    @keyframes shimmer {
+        50% {
+            opacity: 0.5;
+        }
+    }
+    @keyframes flash {
+        from {
+            background-color: color-mix(in oklab, var(--primary) 18%, transparent);
+        }
+    }
+}
+
+@layer base {
+    /* Buttons and links that look like them sink a touch when pressed. */
+    [data-slot='button'] {
+        transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+        transition-duration: 150ms;
+        transition-timing-function: var(--ease-out-soft);
+    }
+
+    [data-slot='button']:not(:disabled):active {
+        transform: scale(0.97);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    [data-slot='button']:not(:disabled):active {
+        transform: none;
+    }
+}

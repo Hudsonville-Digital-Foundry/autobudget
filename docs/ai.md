@@ -1,0 +1,28 @@
+# AI connections
+
+Autobudget is an MCP server, so Claude or another MCP client can check on your budget, run reports, and make changes for you. The tools act as the person who connected them, on that person's household.
+
+## Connecting Claude
+
+In Autobudget, open **Settings**, then **Manage AI connections**, and copy the MCP server address (your Autobudget address plus `/mcp`). In Claude, add a custom connector with that address and sign in when asked.
+
+Clients that take a header instead, such as Claude Code, can use a personal token from the same page, sent as `Authorization: Bearer <token>`.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `budget_status` | The status, each member's next transfer, the estimated balance, the cushion, and what's coming up. |
+| `budget_forecast` | Month-by-month projected balances and every planned paycheck for the next year. |
+| `budget_history` | Past check-ins with the status and transfer at the time. |
+| `budget_try_change` | How the transfers would change if a set-aside were added, changed, or removed, without saving. |
+| `checkins_record` | Records the bills account balance. |
+| `setasides_list`, `setasides_create`, `setasides_update`, `setasides_archive` | Bills and goals. |
+| `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
+| `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
+
+Amounts go in and come out as dollars, such as `"612.00"`.
+
+## Spot checks and reports
+
+Pair Autobudget with your bank data in Claude and ask things like "did this month's transfers go in on time?", "which bills went up this year?", or "what happens if we drop the second car?". The read tools give Claude the plan and history; the change tools need your go-ahead like any edit.

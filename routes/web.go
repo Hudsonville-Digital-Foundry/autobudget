@@ -21,16 +21,22 @@ import (
 	"autobudget/handlers/settings"
 	"autobudget/handlers/setup"
 	"autobudget/handlers/setuppreviews"
+	"autobudget/handlers/singlesignon"
+	"autobudget/handlers/singlesignonlinks"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Get("/login/sso", singlesignon.Create)
 		route.Get("/start", setup.Create).Name("setup")
 		route.Post("/start", setup.Store)
 		route.Post("/start/preview", setuppreviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("setup-preview"))
 	})
+
+	// The provider sends people back here both to sign in and to link a login, so it takes either.
+	route.Get("/login/sso/callback", singlesignon.Callback)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", home.Show).Name("home")
@@ -55,6 +61,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings", settings.Show)
 		route.Post("/settings/logins", logins.Store)
 		route.Delete("/settings/logins/{user}", logins.Destroy)
+		route.Get("/settings/sso", singlesignonlinks.Create)
+		route.Delete("/settings/sso", singlesignonlinks.Destroy)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

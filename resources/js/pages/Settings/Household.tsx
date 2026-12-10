@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import PayScheduleFields from '@/components/PayScheduleFields';
-import { Button, Cell, Checkbox, Field, Input, PageHeader, Panel, Table } from '@/components/ui';
+import { Button, buttonVariants, Cell, Checkbox, Field, Input, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { blankMember, memberDraft, memberPayload, type MemberDraft } from '@/lib/drafts';
 import { amountField, frequencyLabels, money, shortDate } from '@/lib/format';
@@ -16,9 +16,10 @@ interface Props {
     cushion: number;
     default_cushion: number;
     logins: AuthUser[];
+    sso: { name: string; linked: boolean } | null;
 }
 
-export default function Household({ household, members, steady, cushion, default_cushion, logins }: Props) {
+export default function Household({ household, members, steady, cushion, default_cushion, logins, sso }: Props) {
     const [editing, setEditing] = useState<{ id: number; draft: MemberDraft } | null>(null);
 
     return (
@@ -98,6 +99,27 @@ export default function Household({ household, members, steady, cushion, default
                     </Table>
                     <LoginForm />
                 </Panel>
+
+                {sso && (
+                    <Panel title={sso.name} description={`Sign in to Autobudget with your ${sso.name} account.`}>
+                        {sso.linked ? (
+                            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                                <span>Your login is linked.</span>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => router.delete('/settings/sso', { preserveScroll: true })}
+                                >
+                                    Unlink
+                                </Button>
+                            </div>
+                        ) : (
+                            <a href="/settings/sso" className={buttonVariants({ size: 'sm' })}>
+                                Link {sso.name}
+                            </a>
+                        )}
+                    </Panel>
+                )}
 
                 <Panel
                     title="AI connections"

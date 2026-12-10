@@ -1,13 +1,30 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 
-import { Button, Card, CardContent, Field, inputClass } from '@/components/ui';
+import { Button, buttonVariants, Card, CardContent, Field, inputClass } from '@/components/ui';
 import GuestLayout from '@/layouts/GuestLayout';
+import type { SharedProps } from '@/types';
 
-export default function Login({ can_sign_up }: { can_sign_up: boolean }) {
+export default function Login({ can_sign_up, sso }: { can_sign_up: boolean; sso: string | null }) {
+    const { status } = usePage<SharedProps>().props;
+
     return (
         <GuestLayout title="Sign in" heading="Sign in">
+            {status && (
+                <p role="status" className="mb-4 rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+                    {status}
+                </p>
+            )}
             <Card>
                 <CardContent>
+                    {sso && (
+                        <>
+                            {/* A full page visit, since it leaves for the provider. */}
+                            <a href="/login/sso" className={buttonVariants({ className: 'w-full' })}>
+                                Sign in with {sso}
+                            </a>
+                            <p className="my-4 text-center text-xs text-muted-foreground">or use your password</p>
+                        </>
+                    )}
                     <Form action="/login" method="post" className="space-y-4">
                         {({ errors, processing }) => (
                             <>

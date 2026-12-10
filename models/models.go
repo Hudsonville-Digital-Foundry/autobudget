@@ -17,6 +17,7 @@ type User struct {
 	Name          string    `json:"name"`
 	Email         string    `json:"email"`
 	Password      string    `json:"-"`
+	OIDCSubject   *string   `json:"-" db:"oidc_subject"`
 	RememberToken *string   `json:"-"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`

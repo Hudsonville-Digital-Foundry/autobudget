@@ -37,6 +37,16 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	return laraveltest.New(t, bootstrap.Options(), append([]laraveltest.Option{laraveltest.Env(testEnv), laraveltest.RefreshDatabase}, with...)...)
 }
 
+// NewOnFile is an application on its own SQLite file, migrated, with no test transaction around
+// it, for code that can't run inside one (such as VACUUM).
+func NewOnFile(t testing.TB, path string) *laraveltest.Client {
+	env := map[string]string{"DATABASE_URL": "sqlite:" + path}
+	c := laraveltest.New(t, bootstrap.Options(), laraveltest.Env(testEnv), laraveltest.Env(env))
+	c.Command("migrate --force").AssertSuccessful()
+
+	return c
+}
+
 // Page checks a response is the Inertia page component.
 func Page(res *webtest.Response, component string) *webtest.Response {
 	return res.AssertInertia(component)

@@ -46,7 +46,7 @@ Terminate TLS at the proxy, point it at port 8000, and set `APP_URL` to the http
 
 ## Backups
 
-On SQLite, back up the volume, or copy the database with `sqlite3 storage/app/autobudget.sqlite ".backup backup.sqlite"` while the app runs. On PostgreSQL, use `pg_dump`.
+On SQLite, `autobudget backup /path/to/copy.sqlite` (in the container, `docker compose exec app autobudget backup /app/storage/app/backup.sqlite`) writes a complete copy while the app runs, for your backup tool to pick up. Back up the copy and the app key, not the live database file. On PostgreSQL, use `pg_dump`.
 
 ## Running from source
 

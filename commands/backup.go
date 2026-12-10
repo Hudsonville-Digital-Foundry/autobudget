@@ -15,8 +15,10 @@ import (
 // for a backup tool to pick up. A live SQLite file can be caught mid-write; this copy can't.
 type Backup struct{}
 
-func (*Backup) Name() string        { return "backup" }
-func (*Backup) Description() string { return "Write a consistent copy of the SQLite database to a file" }
+func (*Backup) Name() string { return "backup" }
+func (*Backup) Description() string {
+	return "Write a consistent copy of the SQLite database to a file"
+}
 
 func (*Backup) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "FILE", Description: "Where to write the copy; it must not exist yet", Required: true}}

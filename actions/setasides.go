@@ -40,8 +40,8 @@ type Problem struct {
 
 func (p *Problem) Error() string { return p.Message }
 
-// Check finds a problem the form rules can't: a repeat the math can't use, or a member from
-// another household.
+// Check finds a problem the form rules can't: a repeat the math can't use, or a paycheck that
+// doesn't pay into the budget.
 func (d SetAsideDetails) Check(b Budget) error {
 	if strings.TrimSpace(d.Name) == "" {
 		return &Problem{"name", "Give it a name."}
@@ -56,7 +56,7 @@ func (d SetAsideDetails) Check(b Budget) error {
 		return &Problem{"unit", "Choose how often it's due."}
 	}
 	if d.MemberID != nil && *d.MemberID != 0 && !slices.ContainsFunc(b.Members, func(m models.Member) bool { return m.ID == *d.MemberID }) {
-		return &Problem{"member_id", "Choose someone in your household, or share it."}
+		return &Problem{"member_id", "Choose a paycheck that pays into this budget, or share it."}
 	}
 
 	return nil
@@ -92,7 +92,7 @@ func CreateSetAside(ctx context.Context, b Budget, d SetAsideDetails) (models.Se
 	}
 
 	values := d.values()
-	values["household_id"] = b.Household.ID
+	values["household_id"], values["budget_id"] = b.Household.ID, b.Budget.ID
 	now := date.Now(ctx)
 	values["created_at"], values["updated_at"] = now, now
 	id, err := db.Table("set_asides").InsertGetID(ctx, values)
@@ -124,9 +124,24 @@ func ArchiveSetAside(ctx context.Context, s models.SetAside) error {
 	return err
 }
 
-// FindSetAside finds one of the household's set-asides, archived or not.
-func FindSetAside(ctx context.Context, householdID, id int64) (models.SetAside, error) {
-	return model.Query[models.SetAside]().WhereEq("household_id", householdID).WhereEq("id", id).First(ctx)
+// FindSetAside finds a set-aside, archived or not, in a budget this person can see, and returns
+// that budget with it.
+func FindSetAside(ctx context.Context, user *models.User, id int64) (models.SetAside, Budget, error) {
+	setAside, err := model.Query[models.SetAside]().WhereEq("household_id", user.HouseholdID).WhereEq("id", id).First(ctx)
+	if db.IsNotFound(err) {
+		return setAside, Budget{}, ErrNotFound
+	}
+	if err != nil {
+		return setAside, Budget{}, err
+	}
+
+	account, err := FindBudget(ctx, user, setAside.BudgetID)
+	if err != nil {
+		return setAside, Budget{}, err
+	}
+	b, err := LoadBudget(ctx, account)
+
+	return setAside, b, err
 }
 
 // Comparison is what a change to the set-asides does to each paycheck's transfer.

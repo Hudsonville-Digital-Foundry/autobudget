@@ -4,6 +4,7 @@ package actions
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -14,34 +15,111 @@ import (
 	"autobudget/models"
 )
 
-// Budget is a household with everything its plan needs.
+// Budget is one of a household's budgets with everything its plan needs.
 type Budget struct {
 	Household models.Household
-	Members   []models.Member
+	Budget    models.Budget
+	// Members are the paychecks that fund this budget.
+	Members []models.Member
+	// Deposits are the members' fixed direct-deposit splits into this budget, in cents, by member
+	// ID. A member without one moves money by hand.
+	Deposits  map[int64]int64
 	SetAsides []models.SetAside
 	// LastCheckIn is nil until someone records a balance.
 	LastCheckIn *models.CheckIn
 }
 
-// LoadBudget reads a household's active members and set-asides and its latest check-in.
-func LoadBudget(ctx context.Context, householdID int64) (Budget, error) {
-	household, err := model.Find[models.Household](ctx, householdID)
+// VisibleBudgets are the household's budgets this person can see: every shared one, and their own
+// private ones, oldest first.
+func VisibleBudgets(ctx context.Context, user *models.User) ([]models.Budget, error) {
+	return model.Query[models.Budget]().WhereEq("household_id", user.HouseholdID).WhereNull("archived_at").
+		WhereGroup(func(q *model.Builder[models.Budget]) *model.Builder[models.Budget] {
+			return q.WhereNull("owner_user_id").OrWhereEq("owner_user_id", user.ID)
+		}).
+		OrderBy("id").Get(ctx)
+}
+
+// FindBudget finds a budget this person can see.
+func FindBudget(ctx context.Context, user *models.User, id int64) (models.Budget, error) {
+	budgets, err := VisibleBudgets(ctx, user)
+	if err != nil {
+		return models.Budget{}, err
+	}
+	for _, b := range budgets {
+		if b.ID == id {
+			return b, nil
+		}
+	}
+
+	return models.Budget{}, ErrNotFound
+}
+
+// FindBudgetNamed finds a budget this person can see by its name, ignoring case.
+func FindBudgetNamed(ctx context.Context, user *models.User, name string) (models.Budget, error) {
+	budgets, err := VisibleBudgets(ctx, user)
+	if err != nil {
+		return models.Budget{}, err
+	}
+	for _, b := range budgets {
+		if strings.EqualFold(strings.TrimSpace(name), b.Name) {
+			return b, nil
+		}
+	}
+
+	return models.Budget{}, ErrNotFound
+}
+
+// CurrentBudget is the budget with this ID when the person can see it, and otherwise their first.
+func CurrentBudget(ctx context.Context, user *models.User, id int64) (models.Budget, error) {
+	budgets, err := VisibleBudgets(ctx, user)
+	if err != nil {
+		return models.Budget{}, err
+	}
+	if len(budgets) == 0 {
+		return models.Budget{}, ErrNotFound
+	}
+	for _, b := range budgets {
+		if b.ID == id {
+			return b, nil
+		}
+	}
+
+	return budgets[0], nil
+}
+
+// LoadBudget reads a budget's household, the active members who fund it, its active set-asides,
+// and its latest check-in.
+func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
+	household, err := model.Find[models.Household](ctx, account.HouseholdID)
 	if err != nil {
 		return Budget{}, err
 	}
 
-	members, err := model.Query[models.Member]().WhereEq("household_id", householdID).WhereNull("archived_at").OrderBy("id").Get(ctx)
+	deposits, err := model.Query[models.Deposit]().WhereEq("budget_id", account.ID).Get(ctx)
+	if err != nil {
+		return Budget{}, err
+	}
+	b := Budget{Household: household, Budget: account, Deposits: map[int64]int64{}, Members: []models.Member{}}
+	ids := []int64{}
+	for _, deposit := range deposits {
+		ids = append(ids, deposit.MemberID)
+		if deposit.Amount != nil {
+			b.Deposits[deposit.MemberID] = *deposit.Amount
+		}
+	}
+	if len(ids) > 0 {
+		b.Members, err = model.Query[models.Member]().WhereIn("id", ids).WhereNull("archived_at").OrderBy("id").Get(ctx)
+		if err != nil {
+			return Budget{}, err
+		}
+	}
+
+	b.SetAsides, err = model.Query[models.SetAside]().WhereEq("budget_id", account.ID).WhereNull("archived_at").OrderBy("next_due").OrderBy("id").Get(ctx)
 	if err != nil {
 		return Budget{}, err
 	}
 
-	setAsides, err := model.Query[models.SetAside]().WhereEq("household_id", householdID).WhereNull("archived_at").OrderBy("next_due").OrderBy("id").Get(ctx)
-	if err != nil {
-		return Budget{}, err
-	}
-
-	b := Budget{Household: household, Members: members, SetAsides: setAsides}
-	checkIn, err := model.Query[models.CheckIn]().WhereEq("household_id", householdID).OrderByDesc("on_date").OrderByDesc("id").First(ctx)
+	checkIn, err := model.Query[models.CheckIn]().WhereEq("budget_id", account.ID).OrderByDesc("on_date").OrderByDesc("id").First(ctx)
 	if err == nil {
 		b.LastCheckIn = &checkIn
 	} else if !db.IsNotFound(err) {
@@ -67,13 +145,15 @@ func (b Budget) Location() *time.Location {
 // Input turns the budget into the math's input. With no check-in yet, the account starts empty
 // today.
 func (b Budget) Input(today date.Date) budget.Input {
-	in := budget.Input{Today: today, Cushion: b.Household.Cushion, BalanceOn: today}
+	in := budget.Input{Today: today, Cushion: b.Budget.Cushion, BalanceOn: today}
 	if b.LastCheckIn != nil {
 		in.Balance, in.BalanceOn = b.LastCheckIn.Balance, b.LastCheckIn.On
 	}
 
 	for _, member := range b.Members {
-		in.Members = append(in.Members, MemberInput(member))
+		input := MemberInput(member)
+		input.Deposit = b.Deposits[member.ID]
+		in.Members = append(in.Members, input)
 	}
 	for _, setAside := range b.SetAsides {
 		in.SetAsides = append(in.SetAsides, SetAsideInput(setAside))
@@ -82,14 +162,14 @@ func (b Budget) Input(today date.Date) budget.Input {
 	return in
 }
 
-// Plan works out the household's plan for today.
+// Plan works out the budget's plan for today.
 func (b Budget) Plan(ctx context.Context) budget.Plan {
 	return budget.Calculate(b.Input(b.Today(ctx)))
 }
 
-// PlanFor loads a household and works out its plan.
-func PlanFor(ctx context.Context, householdID int64) (Budget, budget.Plan, error) {
-	b, err := LoadBudget(ctx, householdID)
+// PlanFor loads a budget and works out its plan.
+func PlanFor(ctx context.Context, account models.Budget) (Budget, budget.Plan, error) {
+	b, err := LoadBudget(ctx, account)
 	if err != nil {
 		return b, budget.Plan{}, err
 	}

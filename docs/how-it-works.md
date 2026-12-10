@@ -12,6 +12,14 @@ A bill whose amount changes, such as electric, is marked as varying. Enter a typ
 
 Each member of the household has a pay schedule: every week, every two weeks, twice a month (two days of the month, with "last day" allowed), or once a month. A payday that falls on a weekend moves to the Friday before for twice-a-month and monthly schedules. Weekly and every-two-weeks schedules count from the next payday.
 
+## Budgets
+
+A household can run more than one account this way, such as the bills account, a house escrow account, or one person's own money. Each is a budget with its own set-asides, cushion, and check-ins. The paychecks belong to the household, and each budget lists the ones that pay into it; a shared set-aside splits only across those. A budget marked "only I can see it" is private to the login that made it. The household always keeps one budget everyone can see.
+
+## Direct-deposit splits
+
+When part of a paycheck lands in a budget's account by itself, give that paycheck's direct-deposit split on the budget. The plan counts the split as arriving every payday: catch-up is only what has to be moved by hand on top, and a split above the steady transfer puts the account ahead. When a split no longer matches the steady transfer, the home page says to raise or lower it to that amount.
+
 ## The steady transfer
 
 Each set-aside costs a fixed amount per year: the amount times how often it comes due (a weekly bill 52 times, a bill every 6 months twice). The yearly cost is divided across paychecks:

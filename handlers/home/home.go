@@ -6,12 +6,17 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/models"
 )
 
 func Show(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	b, plan, err := actions.PlanFor(r, user.HouseholdID)
+	b, plan, err := currentbudget.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	others, err := otherBudgets(r, b.Budget.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -22,5 +27,32 @@ func Show(r *web.Request) *web.Response {
 		"set_asides":    b.SetAsides,
 		"last_check_in": b.LastCheckIn,
 		"today":         b.Today(r),
+		"deposits":      b.Deposits,
+		"others":        others,
 	})
+}
+
+// otherBudgets are the status of each of the person's other budgets, so one glance covers them all.
+func otherBudgets(r *web.Request, current int64) ([]map[string]any, error) {
+	budgets, err := actions.VisibleBudgets(r, models.CurrentUser(r))
+	if err != nil {
+		return nil, err
+	}
+
+	others := []map[string]any{}
+	for _, account := range budgets {
+		if account.ID == current {
+			continue
+		}
+		_, plan, err := actions.PlanFor(r, account)
+		if err != nil {
+			return nil, err
+		}
+		others = append(others, map[string]any{
+			"id": account.ID, "name": account.Name, "status": plan.Status, "short_by": plan.ShortBy, "ahead_by": plan.AheadBy,
+			"needed_now": plan.NowNeeded,
+		})
+	}
+
+	return others, nil
 }

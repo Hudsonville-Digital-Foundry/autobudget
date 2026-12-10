@@ -10,7 +10,8 @@ import (
 	"autobudget/models"
 )
 
-// demo is a household of two with the bills from the concept doc's example, for trying the app.
+// demo is a household of two with the bills from the concept doc's example, plus a house escrow
+// budget, for trying the app.
 // Sign in as demo@autobudget.test with the password "password".
 func demo(ctx context.Context) error {
 	today := date.Today(ctx)
@@ -39,7 +40,41 @@ func demo(ctx context.Context) error {
 		Balance: 180000,
 	}
 
-	_, err := actions.CreateHousehold(ctx, signup)
+	user, err := actions.CreateHousehold(ctx, signup)
+	if err != nil {
+		return err
+	}
+
+	return escrow(ctx, user, today)
+}
+
+// escrow is a second budget for the house: Sam's paycheck sends a fixed split to its own account.
+func escrow(ctx context.Context, user *models.User, today date.Date) error {
+	members, err := actions.HouseholdMembers(ctx, user.HouseholdID)
+	if err != nil {
+		return err
+	}
+	split := int64(30000)
+	account, err := actions.CreateBudget(ctx, user, actions.BudgetDetails{
+		Name: "House escrow", Deposits: []actions.DepositDetails{{MemberID: members[0].ID, Amount: &split}},
+	})
+	if err != nil {
+		return err
+	}
+
+	b, err := actions.LoadBudget(ctx, account)
+	if err != nil {
+		return err
+	}
+	for _, details := range []actions.SetAsideDetails{
+		{Name: "Property tax", Kind: models.Bill, Amount: 210000, Every: 6, Unit: "month", NextDue: today.AddDays(95)},
+		{Name: "Home insurance", Kind: models.Bill, Amount: 168000, Every: 1, Unit: "year", NextDue: today.AddMonths(7)},
+	} {
+		if _, err := actions.CreateSetAside(ctx, b, details); err != nil {
+			return err
+		}
+	}
+	_, _, err = actions.RecordCheckIn(ctx, b, &user.ID, 160000, date.Date{}, nil)
 
 	return err
 }

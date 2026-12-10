@@ -1,5 +1,5 @@
 // Package models holds Autobudget's records. Everything belongs to a household: the people who
-// sign in, the members whose paychecks feed the bills account, the set-asides, and check-ins.
+// sign in, the members whose paychecks feed its budgets, and each budget's set-asides and check-ins.
 package models
 
 import (
@@ -30,10 +30,35 @@ func CurrentUser(ctx context.Context) *User {
 type Household struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Cushion is the extra kept in the bills account, in cents. Nil keeps one month of bills.
-	Cushion *int64 `json:"cushion"`
 	// Timezone decides what "today" is for the household, such as America/Detroit.
 	Timezone  string    `json:"timezone"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Budget is one account the household runs this way, such as the bills account, with its own
+// set-asides, cushion, and check-ins. A budget with an owner is that login's alone.
+type Budget struct {
+	ID          int64  `json:"id"`
+	HouseholdID int64  `json:"household_id"`
+	Name        string `json:"name"`
+	OwnerUserID *int64 `json:"owner_user_id"`
+	// Cushion is the extra kept in the account, in cents. Nil keeps one month of bills.
+	Cushion    *int64     `json:"cushion"`
+	ArchivedAt *time.Time `json:"archived_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (b Budget) Private() bool { return b.OwnerUserID != nil }
+
+// Deposit is a paycheck that funds a budget. Amount is the fixed direct-deposit split it sends
+// there each payday, in cents, or nil when the transfer is made by hand.
+type Deposit struct {
+	ID        int64     `json:"id"`
+	BudgetID  int64     `json:"budget_id"`
+	MemberID  int64     `json:"member_id"`
+	Amount    *int64    `json:"amount"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -63,6 +88,7 @@ const (
 type SetAside struct {
 	ID          int64  `json:"id"`
 	HouseholdID int64  `json:"household_id"`
+	BudgetID    int64  `json:"budget_id"`
 	Name        string `json:"name"`
 	Kind        string `json:"kind"`
 	// Amount is in cents. A variable bill's amount is its usual amount.
@@ -85,6 +111,7 @@ func (SetAside) TableName() string { return "set_asides" }
 type CheckIn struct {
 	ID          int64     `json:"id"`
 	HouseholdID int64     `json:"household_id"`
+	BudgetID    int64     `json:"budget_id"`
 	UserID      *int64    `json:"user_id"`
 	Balance     int64     `json:"balance"`
 	On          date.Date `json:"on" db:"on_date"`

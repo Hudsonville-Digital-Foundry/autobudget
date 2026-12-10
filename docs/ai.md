@@ -16,12 +16,15 @@ Clients that take a header instead, such as Claude Code, can use a personal toke
 | `budget_forecast` | Month-by-month projected balances and every planned paycheck for the next year. |
 | `budget_history` | Past check-ins with the status and transfer at the time. |
 | `budget_try_change` | How the transfers would change if a set-aside were added, changed, or removed, without saving. |
-| `checkins_record` | Records the bills account balance. |
+| `checkins_record` | Records a budget's account balance. |
 | `setasides_list`, `setasides_create`, `setasides_update`, `setasides_archive` | Bills and goals. |
 | `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
+| `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, and their direct-deposit splits. |
 
 Amounts go in and come out as dollars, such as `"612.00"`.
+
+Most tools take an optional `budget` argument, an ID or a name from `budgets_list`, and use the first budget (usually the main bills account) without one. Tools that name a set-aside by ID use that set-aside's budget.
 
 ## Spot checks and reports
 

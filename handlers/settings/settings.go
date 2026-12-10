@@ -1,4 +1,5 @@
-// Package settings is the household page: paychecks, the cushion, and who can sign in.
+// Package settings is the household page: the current budget, paychecks, the cushion, and who can
+// sign in.
 package settings
 
 import (
@@ -8,13 +9,23 @@ import (
 
 	"autobudget/actions"
 	"autobudget/budget"
+	"autobudget/handlers/currentbudget"
 	"autobudget/models"
 	"autobudget/services"
 )
 
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	b, plan, err := actions.PlanFor(r, user.HouseholdID)
+	b, plan, err := currentbudget.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	members, err := actions.HouseholdMembers(r, user.HouseholdID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	budgets, err := actions.VisibleBudgets(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -28,10 +39,20 @@ func Show(r *web.Request) *web.Response {
 	for _, transfer := range plan.Transfers {
 		steady[transfer.MemberID] = transfer.Steady
 	}
+	deposits := []map[string]any{}
+	for _, member := range b.Members {
+		deposit := map[string]any{"member_id": member.ID, "amount": nil}
+		if amount, ok := b.Deposits[member.ID]; ok {
+			deposit["amount"] = amount
+		}
+		deposits = append(deposits, deposit)
+	}
 
 	return inertia.Render("Settings/Household", inertia.Props{
 		"household":       b.Household,
-		"members":         b.Members,
+		"budget":          map[string]any{"id": b.Budget.ID, "name": b.Budget.Name, "private": b.Budget.Private(), "cushion": b.Budget.Cushion, "deposits": deposits},
+		"budgets":         budgets,
+		"members":         members,
 		"steady":          steady,
 		"cushion":         plan.Cushion,
 		"default_cushion": budget.DefaultCushion(b.Input(b.Today(r)).SetAsides),
@@ -42,7 +63,7 @@ func Show(r *web.Request) *web.Response {
 
 // sso is the single sign-on provider's name and whether this login is linked, or nil when single
 // sign-on is off.
-func sso(r *web.Request, user *models.User) map[string]any {
+func sso(r *web.Request, user *models.User) any {
 	cfg := services.From(r).OIDC
 	if !cfg.Enabled() {
 		return nil

@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Lock, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import PayScheduleFields from '@/components/PayScheduleFields';
@@ -7,10 +7,18 @@ import { Button, buttonVariants, Cell, Checkbox, Field, Input, PageHeader, Panel
 import AppLayout from '@/layouts/AppLayout';
 import { blankMember, memberDraft, memberPayload, type MemberDraft } from '@/lib/drafts';
 import { amountField, frequencyLabels, money, shortDate } from '@/lib/format';
-import type { AuthUser, Member } from '@/types';
+import type { AuthUser, Budget, Member } from '@/types';
+
+interface Deposit {
+    member_id: number;
+    /** The direct-deposit split in cents, or null when the transfer is made by hand. */
+    amount: number | null;
+}
 
 interface Props {
-    household: { id: number; name: string; cushion: number | null; timezone: string };
+    household: { id: number; name: string; timezone: string };
+    budget: { id: number; name: string; private: boolean; cushion: number | null; deposits: Deposit[] };
+    budgets: Budget[];
     members: Member[];
     steady: Record<string, number>;
     cushion: number;
@@ -19,16 +27,97 @@ interface Props {
     sso: { name: string; linked: boolean } | null;
 }
 
-export default function Household({ household, members, steady, cushion, default_cushion, logins, sso }: Props) {
+export default function Household({
+    household,
+    budget,
+    budgets,
+    members,
+    steady,
+    cushion,
+    default_cushion,
+    logins,
+    sso,
+}: Props) {
     const [editing, setEditing] = useState<{ id: number; draft: MemberDraft } | null>(null);
+    const [adding, setAdding] = useState(false);
+    const funding = new Set(budget.deposits.map((deposit) => deposit.member_id));
 
     return (
         <AppLayout title="Settings">
             <PageHeader title="Settings" description={household.name} />
             <div className="space-y-6">
                 <Panel
+                    title="Budgets"
+                    description="Each budget is one account with its own bills, goals, cushion, and check-ins."
+                    actions={
+                        !adding && (
+                            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                                <Plus /> Add a budget
+                            </Button>
+                        )
+                    }
+                >
+                    <ul className="divide-y">
+                        {budgets.map((item) => (
+                            <li key={item.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+                                <span className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
+                                    {item.name}
+                                    {item.owner_user_id && (
+                                        <Lock className="size-3.5 text-muted-foreground" aria-label="Private" />
+                                    )}
+                                </span>
+                                {item.id === budget.id ? (
+                                    <span className="text-muted-foreground">Showing now</span>
+                                ) : (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() =>
+                                            router.put(
+                                                '/current-budget',
+                                                { budget_id: item.id },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        Open
+                                    </Button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                    {adding && (
+                        <BudgetForm
+                            initial={{ name: '', private: false, deposits: [] }}
+                            members={members}
+                            onDone={() => setAdding(false)}
+                        />
+                    )}
+                </Panel>
+
+                <Panel
+                    title={budgets.length > 1 ? `About ${budget.name}` : 'About this budget'}
+                    description="The paychecks that pay into this account. Give a paycheck's direct-deposit split if part of it lands here on its own."
+                >
+                    <BudgetForm
+                        key={budget.id}
+                        id={budget.id}
+                        initial={budget}
+                        members={members}
+                        canArchive={budgets.length > 1}
+                    />
+                </Panel>
+
+                <CushionForm
+                    key={`cushion-${budget.id}`}
+                    cushion={cushion}
+                    automatic={budget.cushion === null}
+                    defaultCushion={default_cushion}
+                />
+
+                <Panel
                     title="Paychecks"
-                    description="Everyone whose pay feeds the bills account."
+                    description={`Everyone in the household who gets paid. A paycheck added here pays into ${budget.name}.`}
                     actions={
                         <Button
                             size="sm"
@@ -54,7 +143,9 @@ export default function Household({ household, members, steady, cushion, default
                                     </p>
                                 </div>
                                 <span className="text-sm tabular-nums">
-                                    {money(steady[member.id] ?? 0)} each payday
+                                    {funding.has(member.id)
+                                        ? `${money(steady[member.id] ?? 0)} each payday`
+                                        : `Not in ${budget.name}`}
                                 </span>
                                 <Button
                                     size="sm"
@@ -71,13 +162,10 @@ export default function Household({ household, members, steady, cushion, default
                     )}
                 </Panel>
 
-                <CushionForm
-                    cushion={cushion}
-                    automatic={household.cushion === null}
-                    defaultCushion={default_cushion}
-                />
-
-                <Panel title="Who can sign in" description="Everyone here sees and changes the same budget.">
+                <Panel
+                    title="Who can sign in"
+                    description="Everyone here sees and changes the shared budgets. A private budget is only its owner's."
+                >
                     <Table headers={['Name', 'Email', '']} hideOnPhones={[2]}>
                         {logins.map((login) => (
                             <tr key={login.id}>
@@ -134,6 +222,128 @@ export default function Household({ household, members, steady, cushion, default
     );
 }
 
+function BudgetForm({
+    id,
+    initial,
+    members,
+    canArchive = false,
+    onDone,
+}: {
+    id?: number;
+    initial: { name: string; private: boolean; deposits: Deposit[] };
+    members: Member[];
+    canArchive?: boolean;
+    onDone?: () => void;
+}) {
+    const [name, setName] = useState(initial.name);
+    const [hidden, setHidden] = useState(initial.private);
+    const [rows, setRows] = useState(() =>
+        Object.fromEntries(
+            members.map((member) => {
+                const deposit = initial.deposits.find((d) => d.member_id === member.id);
+                return [member.id, { on: Boolean(deposit), amount: amountField(deposit?.amount) }];
+            }),
+        ),
+    );
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [saving, setSaving] = useState(false);
+    const options = {
+        preserveScroll: true,
+        onStart: () => setSaving(true),
+        onFinish: () => setSaving(false),
+        onError: (found: Record<string, string>) => setErrors(found),
+        onSuccess: () => {
+            setErrors({});
+            onDone?.();
+        },
+    };
+    const payload = {
+        name,
+        private: hidden,
+        deposits: members
+            .filter((member) => rows[member.id]?.on)
+            .map((member) => ({ member_id: member.id, amount: rows[member.id].amount.trim() || null })),
+    };
+
+    return (
+        <form
+            className={id ? 'space-y-4' : 'mt-4 space-y-4 rounded-lg border p-4'}
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (id) router.put(`/budgets/${id}`, payload, options);
+                else router.post('/budgets', payload, options);
+            }}
+        >
+            {!id && <h3 className="text-sm font-semibold">Add a budget</h3>}
+            <div className="max-w-sm">
+                <Field label="Name" error={errors.name}>
+                    <Input value={name} placeholder="Escrow" onChange={(e) => setName(e.target.value)} />
+                </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+                Only I can see it
+            </label>
+            {errors.private && <p className="text-sm text-destructive">{errors.private}</p>}
+            <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">Paychecks that pay into it</legend>
+                {members.map((member) => {
+                    const row = rows[member.id];
+                    return (
+                        <div key={member.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <label className="flex w-40 items-center gap-2 text-sm">
+                                <Checkbox
+                                    checked={row.on}
+                                    onChange={(e) =>
+                                        setRows({ ...rows, [member.id]: { ...row, on: e.target.checked } })
+                                    }
+                                />
+                                {member.name}
+                            </label>
+                            {row.on && (
+                                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    Direct-deposit split
+                                    <Input
+                                        inputMode="decimal"
+                                        className="w-28"
+                                        placeholder="By hand"
+                                        aria-label={`${member.name}'s direct-deposit split`}
+                                        value={row.amount}
+                                        onChange={(e) =>
+                                            setRows({ ...rows, [member.id]: { ...row, amount: e.target.value } })
+                                        }
+                                    />
+                                </label>
+                            )}
+                        </div>
+                    );
+                })}
+                {errors.deposits && <p className="text-sm text-destructive">{errors.deposits}</p>}
+            </fieldset>
+            <div className="flex flex-wrap justify-between gap-2">
+                {id && canArchive ? (
+                    <Button type="button" variant="ghost" onClick={() => router.delete(`/budgets/${id}`, options)}>
+                        Archive {initial.name}
+                    </Button>
+                ) : (
+                    <span />
+                )}
+                <div className="flex gap-2">
+                    {onDone && (
+                        <Button type="button" variant="outline" onClick={onDone}>
+                            Cancel
+                        </Button>
+                    )}
+                    <Button type="submit" disabled={saving}>
+                        {id ? 'Save' : 'Add budget'}
+                    </Button>
+                </div>
+            </div>
+            {errors.budget && <p className="text-sm text-destructive">{errors.budget}</p>}
+        </form>
+    );
+}
+
 function MemberForm({
     editing,
     canRemove,
@@ -157,6 +367,7 @@ function MemberForm({
                 {editing.id ? `Edit ${editing.draft.name}'s paycheck` : 'Add a paycheck'}
             </h3>
             <PayScheduleFields draft={draft} onChange={setDraft} errors={errors} />
+            {errors.member && <p className="text-sm text-destructive">{errors.member}</p>}
             <div className="flex flex-wrap justify-between gap-2">
                 {editing.id && canRemove ? (
                     <Button variant="ghost" onClick={() => router.delete(`/members/${editing.id}`, options)}>

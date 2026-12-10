@@ -3,7 +3,9 @@
 // route that changes something has none.
 //
 // Tools are named <area>_<verb>, such as setasides_create, in snake_case so every MCP client and
-// the Claude API accept them. Each runs as the signed-in person, inside their household.
+// the Claude API accept them. Each runs as the signed-in person, inside their household. Most act
+// on one budget: they take an optional budget argument, by ID or name, and use the person's first
+// budget without one.
 package tools
 
 import (
@@ -13,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"autobudget/actions"
 	"autobudget/models"
@@ -34,18 +37,41 @@ type Tool struct {
 	// Schema is a JSON Schema for the tool's arguments.
 	Schema map[string]any
 	Effect Effect
-	Run    func(ctx context.Context, call Call) (any, error)
+	// Household tools act on the whole household, or on the budget of the record they name, so
+	// they take no budget argument.
+	Household bool
+	Run       func(ctx context.Context, call Call) (any, error)
 }
 
 // Call is one call of a tool: who is calling, and with what.
 type Call struct {
-	User      *models.User
+	User *models.User
+	// Budget is the budget the call acts on. Household tools get none.
+	Budget    models.Budget
 	Arguments jsontext.Value
+}
+
+var budgetArgument = map[string]any{
+	"type":        []string{"integer", "string"},
+	"description": "The budget to use, by ID or name from budgets_list. Leave it out for the first budget, usually the main bills account.",
 }
 
 // All is every tool, in a stable order.
 func All() []Tool {
-	return slices.Concat(budgetTools(), setAsideTools(), householdTools())
+	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), householdTools())
+	for i, tool := range all {
+		if !tool.Household {
+			properties, _ := tool.Schema["properties"].(map[string]any)
+			schema := map[string]any{}
+			for k, v := range tool.Schema {
+				schema[k] = v
+			}
+			schema["properties"] = with(properties, map[string]any{"budget": budgetArgument})
+			all[i].Schema = schema
+		}
+	}
+
+	return all
 }
 
 func Find(name string) (Tool, bool) {
@@ -65,7 +91,16 @@ func Run(ctx context.Context, user *models.User, name string, arguments jsontext
 		return nil, &Error{Kind: KindUnknownTool, Message: name}
 	}
 
-	result, err := tool.Run(ctx, Call{User: user, Arguments: arguments})
+	call := Call{User: user, Arguments: arguments}
+	if !tool.Household {
+		account, err := budgetOf(ctx, call)
+		if err != nil {
+			return nil, err
+		}
+		call.Budget = account
+	}
+
+	result, err := tool.Run(ctx, call)
 	if problem, ok := actions.AsProblem(err); ok {
 		return nil, InvalidInput(problem.Field + ": " + problem.Message)
 	}
@@ -74,6 +109,41 @@ func Run(ctx context.Context, user *models.User, name string, arguments jsontext
 	}
 
 	return result, err
+}
+
+// budgetOf finds the budget a call names, or the person's first.
+func budgetOf(ctx context.Context, call Call) (models.Budget, error) {
+	input, err := Input[struct {
+		Budget jsontext.Value `json:"budget"`
+	}](call)
+	if err != nil {
+		return models.Budget{}, err
+	}
+
+	var (
+		account models.Budget
+		id      int64
+		name    string
+	)
+	switch {
+	case len(input.Budget) == 0 || string(input.Budget) == "null":
+		account, err = actions.CurrentBudget(ctx, call.User, 0)
+	case json.Unmarshal(input.Budget, &id) == nil:
+		account, err = actions.FindBudget(ctx, call.User, id)
+	case json.Unmarshal(input.Budget, &name) == nil:
+		if id, convErr := strconv.ParseInt(name, 10, 64); convErr == nil {
+			account, err = actions.FindBudget(ctx, call.User, id)
+		} else {
+			account, err = actions.FindBudgetNamed(ctx, call.User, name)
+		}
+	default:
+		return account, InvalidInput("budget is an ID or a name")
+	}
+	if errors.Is(err, actions.ErrNotFound) {
+		return account, &Error{Kind: KindNotFound, Message: "No budget matches that. budgets_list shows them."}
+	}
+
+	return account, err
 }
 
 // Input decodes the call's arguments into T, or returns an error the model can read and correct.

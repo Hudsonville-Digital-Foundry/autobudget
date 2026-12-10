@@ -1,10 +1,14 @@
 package bootstrap
 
 import (
+	"errors"
+
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"autobudget/actions"
+	"autobudget/handlers/currentbudget"
 	"autobudget/models"
 )
 
@@ -24,6 +28,17 @@ func share(r *web.Request) (inertia.Props, error) {
 
 	if user := models.CurrentUser(r); user != nil {
 		props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, HouseholdID: user.HouseholdID}
+
+		budgets, err := actions.VisibleBudgets(r, user)
+		if err != nil {
+			return nil, err
+		}
+		current, err := currentbudget.Of(r)
+		if err != nil && !errors.Is(err, actions.ErrNotFound) {
+			return nil, err
+		}
+		props["budgets"] = budgets
+		props["current_budget"] = current.ID
 	}
 
 	return props, nil

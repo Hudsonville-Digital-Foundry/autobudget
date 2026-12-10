@@ -84,7 +84,7 @@ export default function SetAsides({ set_asides, states, members, steady, today }
         <AppLayout title="Bills and goals">
             <PageHeader
                 title="Bills and goals"
-                description={`Everything the bills account saves for. Together they take ${money(steady)} each payday.`}
+                description={`Everything this account saves for. Together they take ${money(steady)} each payday.`}
                 actions={
                     <>
                         <Button onClick={() => setEditing({ id: 0, draft: blankSetAside(today) })}>

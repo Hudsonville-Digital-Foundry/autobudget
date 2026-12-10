@@ -25,6 +25,9 @@ var toolsFor = map[string][]string{
 	"PUT /members/{member}":         {"members_update"},
 	"DELETE /members/{member}":      {"members_archive"},
 	"PUT /cushion":                  {"cushion_update"},
+	"POST /budgets":                 {"budgets_create"},
+	"PUT /budgets/{budget}":         {"budgets_update"},
+	"DELETE /budgets/{budget}":      {"budgets_archive"},
 }
 
 var withoutTools = map[string]string{
@@ -35,6 +38,7 @@ var withoutTools = map[string]string{
 	"POST /settings/connections":           "Makes an MCP token, which an MCP client can't use to make more.",
 	"DELETE /settings/connections/{token}": "Disconnects an MCP client, which a person does themselves.",
 	"POST /oauth/authorize":                "The person's own consent to an MCP client.",
+	"PUT /current-budget":                  "Picks the budget the pages show; every tool takes a budget argument instead.",
 }
 
 // action is a signed-in route that changes something.
@@ -88,7 +92,7 @@ func TestEveryActionHasATool(t *testing.T) {
 
 func TestToolsFollowTheNamingRule(t *testing.T) {
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
-	areas := []string{"budget", "setasides", "checkins", "members", "cushion"}
+	areas := []string{"budget", "budgets", "setasides", "checkins", "members", "cushion"}
 	names := map[string]bool{}
 	for _, tool := range tools.All() {
 		if names[tool.Name] {

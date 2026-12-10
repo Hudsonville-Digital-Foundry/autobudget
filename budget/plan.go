@@ -16,6 +16,11 @@ type Member struct {
 	// TakeHome is one paycheck after taxes, or 0 when unknown. When everyone's is known, shared
 	// set-asides split by income; otherwise they split evenly.
 	TakeHome Cents
+	// Deposit is what a direct-deposit split sends to this account every payday, or 0 when the
+	// member moves money by hand. A deposit lands whatever the plan needs, so the plan builds on
+	// it: catch-up is only what has to go in on top, and a deposit above the steady amount puts
+	// the account ahead.
+	Deposit Cents
 }
 
 // SetAside is a bill or goal: an amount, and when it's due.
@@ -82,6 +87,11 @@ type Plan struct {
 	Transfers []Transfer `json:"transfers"`
 	// SteadyTotal is every member's steady amount added up, the "then $X" once catch-up ends.
 	SteadyTotal Cents `json:"steady_total"`
+	// DepositTotal is every member's deposit split added up.
+	DepositTotal Cents `json:"deposit_total"`
+	// SplitChanges are the deposit splits that no longer match their steady amount: raise or lower
+	// each to Steady at the employer, and catch-up stops being needed for it.
+	SplitChanges []SplitChange `json:"split_changes"`
 
 	Paychecks []Paycheck      `json:"paychecks"`
 	Timeline  []Event         `json:"timeline"`
@@ -96,8 +106,18 @@ type Transfer struct {
 	Payday   date.Date `json:"payday"`
 	Amount   Cents     `json:"amount"`
 	Steady   Cents     `json:"steady"`
+	// Deposit is the member's deposit split, or 0. Amount above it is a transfer to make by hand.
+	Deposit Cents `json:"deposit"`
 	// CatchUpPaydays is how many of the member's paydays, starting with this one, carry catch-up.
 	CatchUpPaydays int `json:"catch_up_paydays"`
+}
+
+// SplitChange is a member's deposit split that should become their steady amount.
+type SplitChange struct {
+	MemberID int64  `json:"member_id"`
+	Name     string `json:"name"`
+	Split    Cents  `json:"split"`
+	Steady   Cents  `json:"steady"`
 }
 
 // Paycheck is one payday in the plan.
@@ -105,6 +125,7 @@ type Paycheck struct {
 	MemberID int64     `json:"member_id"`
 	Date     date.Date `json:"date"`
 	Steady   Cents     `json:"steady"`
+	Deposit  Cents     `json:"deposit"`
 	CatchUp  Cents     `json:"catch_up"`
 	Amount   Cents     `json:"amount"`
 }
@@ -155,13 +176,14 @@ type MonthTotal struct {
 func Calculate(in Input) Plan {
 	shares := sharesOf(in)
 	steady := steadyAmounts(in, shares)
+	base := baseAmounts(in.Members, steady)
 	cushion := cushionOf(in)
 
 	end := in.Today.AddDays(horizonDays)
 	estimated, upcoming := events(in, end)
 	paydays := paydayIndexes(upcoming)
 
-	nowNeeded, extras := catchUp(upcoming, paydays, steady, estimated, cushion)
+	nowNeeded, extras := catchUp(upcoming, paydays, base, estimated, cushion)
 
 	plan := Plan{
 		EstimatedBalance: estimated,
@@ -184,9 +206,10 @@ func Calculate(in Input) Plan {
 		switch event.Kind {
 		case PaydayEvent:
 			catchUp := extras[i]
-			event.Amount = steady[event.ID] + catchUp
+			event.Amount = base[event.ID] + catchUp
 			plan.Paychecks = append(plan.Paychecks, Paycheck{
-				MemberID: event.ID, Date: event.Date, Steady: steady[event.ID], CatchUp: catchUp, Amount: event.Amount,
+				MemberID: event.ID, Date: event.Date, Steady: steady[event.ID], Deposit: deposit(in.Members, event.ID),
+				CatchUp: catchUp, Amount: event.Amount,
 			})
 			balance += event.Amount
 			plan.ShortBy += catchUp
@@ -212,6 +235,13 @@ func Calculate(in Input) Plan {
 	}
 
 	plan.Transfers = transfers(in.Members, plan.Paychecks, steady)
+	plan.SplitChanges = []SplitChange{}
+	for _, member := range in.Members {
+		plan.DepositTotal += member.Deposit
+		if member.Deposit > 0 && member.Deposit != steady[member.ID] {
+			plan.SplitChanges = append(plan.SplitChanges, SplitChange{MemberID: member.ID, Name: member.Name, Split: member.Deposit, Steady: steady[member.ID]})
+		}
+	}
 	plan.SetAsides = setAsideStates(in, shares)
 	plan.Months = months(in.Today, estimated+nowNeeded, upcoming)
 
@@ -232,6 +262,30 @@ func DefaultCushion(setAsides []SetAside) Cents {
 	}
 
 	return Cents(math.Round(yearly / 12))
+}
+
+// baseAmounts is what lands each payday before any catch-up: the deposit split where there is one,
+// otherwise the steady transfer.
+func baseAmounts(members []Member, steady map[int64]Cents) map[int64]Cents {
+	base := map[int64]Cents{}
+	for _, member := range members {
+		base[member.ID] = steady[member.ID]
+		if member.Deposit > 0 {
+			base[member.ID] = member.Deposit
+		}
+	}
+
+	return base
+}
+
+func deposit(members []Member, id int64) Cents {
+	for _, member := range members {
+		if member.ID == id {
+			return member.Deposit
+		}
+	}
+
+	return 0
 }
 
 func cushionOf(in Input) Cents {
@@ -323,7 +377,7 @@ func events(in Input, end date.Date) (Cents, []Event) {
 		return cmp.Compare(a.ID, b.ID)
 	})
 
-	steady := Steady(in)
+	base := baseAmounts(in.Members, Steady(in))
 	balance := in.Balance
 	upcoming := []Event{}
 	for _, event := range all {
@@ -332,7 +386,7 @@ func events(in Input, end date.Date) (Cents, []Event) {
 			continue
 		}
 		if event.Kind == PaydayEvent {
-			balance += steady[event.ID]
+			balance += base[event.ID]
 		} else {
 			balance -= event.Amount
 		}
@@ -354,12 +408,13 @@ func paydayIndexes(upcoming []Event) []int {
 
 // catchUp finds what must go in before the first payday, and the catch-up each payday carries.
 //
-// It projects the balance with steady transfers alone. At each event the balance must stay at or
+// It projects the balance with each payday's base amount alone (the deposit split, or the steady
+// transfer). At each event the balance must stay at or
 // above the floor: zero at first, rising to the full cushion over its first few paychecks. The
 // running worst shortfall is how much catch-up must have gone in by then. Each payday then carries
 // the smallest even amount that meets every deadline still ahead of it, so a shortfall is spread
 // over the paychecks before its due date.
-func catchUp(upcoming []Event, paydays []int, steady map[int64]Cents, start, cushion Cents) (Cents, map[int]Cents) {
+func catchUp(upcoming []Event, paydays []int, base map[int64]Cents, start, cushion Cents) (Cents, map[int]Cents) {
 	type deadline struct {
 		index int
 		need  Cents
@@ -371,7 +426,7 @@ func catchUp(upcoming []Event, paydays []int, steady map[int64]Cents, start, cus
 	deadlines := []deadline{}
 	for i, event := range upcoming {
 		if event.Kind == PaydayEvent {
-			balance += steady[event.ID]
+			balance += base[event.ID]
 			seen++
 		} else {
 			balance -= event.Amount
@@ -440,7 +495,7 @@ func coveredThrough(upcoming []Event, balance Cents) *date.Date {
 func transfers(members []Member, paychecks []Paycheck, steady map[int64]Cents) []Transfer {
 	next := []Transfer{}
 	for _, member := range members {
-		transfer := Transfer{MemberID: member.ID, Name: member.Name, Steady: steady[member.ID]}
+		transfer := Transfer{MemberID: member.ID, Name: member.Name, Steady: steady[member.ID], Deposit: member.Deposit}
 		found := false
 		for _, paycheck := range paychecks {
 			if paycheck.MemberID != member.ID {

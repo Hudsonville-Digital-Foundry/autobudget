@@ -1,9 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { LogOut } from 'lucide-react';
+import { Lock, LogOut } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
 import Logo from '@/components/Logo';
+import { Select } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -40,6 +41,7 @@ export default function AppLayout({ title, children }: { title: string; children
                         <Logo />
                         <span className="max-sm:sr-only">Autobudget</span>
                     </Link>
+                    <BudgetSwitcher />
                     <div className="ml-auto flex items-center gap-1">
                         <AppearanceToggle />
                         <button
@@ -79,5 +81,34 @@ export default function AppLayout({ title, children }: { title: string; children
                 </div>
             )}
         </div>
+    );
+}
+
+/** Picks which budget the pages show, once the household has more than one. */
+function BudgetSwitcher() {
+    const { budgets = [], current_budget } = usePage<SharedProps>().props;
+    if (budgets.length < 2) return null;
+    const current = budgets.find((budget) => budget.id === current_budget);
+
+    return (
+        <label className="flex min-w-0 items-center gap-1.5">
+            <span className="sr-only">Budget</span>
+            {current?.owner_user_id && (
+                <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Private" />
+            )}
+            <Select
+                value={current_budget}
+                onChange={(event) =>
+                    router.put('/current-budget', { budget_id: Number(event.target.value) }, { preserveScroll: true })
+                }
+                className="h-8 max-w-48 py-0 text-sm"
+            >
+                {budgets.map((budget) => (
+                    <option key={budget.id} value={budget.id}>
+                        {budget.name}
+                    </option>
+                ))}
+            </Select>
+        </label>
     );
 }

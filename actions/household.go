@@ -85,16 +85,25 @@ func MemberDetailsOf(m models.Member) MemberDetails {
 	return MemberDetails{Name: m.Name, Frequency: m.Frequency, NextPayday: m.NextPayday, FirstDay: m.FirstDay, SecondDay: m.SecondDay, TakeHome: m.TakeHome}
 }
 
-func CreateMember(ctx context.Context, householdID int64, d MemberDetails) (models.Member, error) {
+// CreateMember adds a paycheck to the household that pays into this budget.
+func CreateMember(ctx context.Context, b Budget, d MemberDetails) (models.Member, error) {
 	if err := d.Check(); err != nil {
 		return models.Member{}, err
 	}
 
 	values := d.values()
-	values["household_id"] = householdID
+	values["household_id"] = b.Budget.HouseholdID
 	now := date.Now(ctx)
 	values["created_at"], values["updated_at"] = now, now
-	id, err := db.Table("members").InsertGetID(ctx, values)
+	var id int64
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		var err error
+		if id, err = db.Table("members").InsertGetID(ctx, values); err != nil {
+			return err
+		}
+
+		return saveDeposits(ctx, b.Budget.ID, []DepositDetails{{MemberID: id}})
+	})
 	if err != nil {
 		return models.Member{}, err
 	}
@@ -116,15 +125,37 @@ func UpdateMember(ctx context.Context, m models.Member, d MemberDetails) (models
 	return model.Find[models.Member](ctx, m.ID)
 }
 
-// ArchiveMember takes someone's paychecks out of the plan. What they paid alone becomes shared.
-func ArchiveMember(ctx context.Context, b Budget, m models.Member) error {
-	if len(b.Members) <= 1 {
+// ArchiveMember takes someone's paychecks out of every budget. What they paid alone becomes shared.
+// A household keeps at least one paycheck, and every budget keeps one paying into it.
+func ArchiveMember(ctx context.Context, m models.Member) error {
+	members, err := HouseholdMembers(ctx, m.HouseholdID)
+	if err != nil {
+		return err
+	}
+	if len(members) <= 1 {
 		return &Problem{"member", "A household needs at least one paycheck."}
+	}
+
+	budgets, err := model.Query[models.Budget]().WhereEq("household_id", m.HouseholdID).WhereNull("archived_at").Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, account := range budgets {
+		b, err := LoadBudget(ctx, account)
+		if err != nil {
+			return err
+		}
+		if len(b.Members) == 1 && b.Members[0].ID == m.ID {
+			return &Problem{"member", m.Name + "'s paycheck is the only one paying into " + account.Name + ". Add another paycheck to it first."}
+		}
 	}
 
 	now := date.Now(ctx)
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := db.Table("set_asides").WhereEq("member_id", m.ID).Update(ctx, db.Values{"member_id": nil, "updated_at": now}); err != nil {
+			return err
+		}
+		if _, err := db.Table("deposits").WhereEq("member_id", m.ID).Delete(ctx); err != nil {
 			return err
 		}
 		_, err := db.Table("members").WhereEq("id", m.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
@@ -137,7 +168,7 @@ func FindMember(ctx context.Context, householdID, id int64) (models.Member, erro
 	return model.Query[models.Member]().WhereEq("household_id", householdID).WhereEq("id", id).WhereNull("archived_at").First(ctx)
 }
 
-// RecordCheckIn saves the bills account balance on a day, along with what the plan says with it,
+// RecordCheckIn saves a budget's account balance on a day, along with what the plan says with it,
 // so history shows how the account tracked.
 func RecordCheckIn(ctx context.Context, b Budget, userID *int64, balance int64, on date.Date, note *string) (models.CheckIn, budget.Plan, error) {
 	today := b.Today(ctx)
@@ -148,7 +179,7 @@ func RecordCheckIn(ctx context.Context, b Budget, userID *int64, balance int64, 
 		return models.CheckIn{}, budget.Plan{}, &Problem{"on", "A check-in can't be in the future."}
 	}
 
-	checkIn := models.CheckIn{HouseholdID: b.Household.ID, UserID: userID, Balance: balance, On: on, Note: blankNil(note)}
+	checkIn := models.CheckIn{HouseholdID: b.Household.ID, BudgetID: b.Budget.ID, UserID: userID, Balance: balance, On: on, Note: blankNil(note)}
 	b.LastCheckIn = &checkIn
 	plan := budget.Calculate(b.Input(today))
 	checkIn.Status, checkIn.ShortBy, checkIn.AheadBy = string(plan.Status), plan.ShortBy, plan.AheadBy
@@ -159,16 +190,8 @@ func RecordCheckIn(ctx context.Context, b Budget, userID *int64, balance int64, 
 	return checkIn, plan, model.Create(ctx, &checkIn)
 }
 
-// UpdateCushion sets the cushion in cents, or nil for one month of bills.
-func UpdateCushion(ctx context.Context, household models.Household, cushion *int64) error {
-	if cushion != nil && *cushion < 0 {
-		return &Problem{"cushion", "The cushion can't be negative."}
-	}
-
-	_, err := db.Table("households").WhereEq("id", household.ID).Update(ctx, db.Values{"cushion": cushion, "updated_at": date.Now(ctx)})
-
-	return err
-}
+// FirstBudgetName names the budget every household starts with.
+const FirstBudgetName = "Bills"
 
 // Signup is everything the first-run screens collect.
 type Signup struct {
@@ -213,9 +236,14 @@ func CreateHousehold(ctx context.Context, s Signup) (*models.User, error) {
 			return err
 		}
 
-		b := Budget{Household: household}
+		account := models.Budget{HouseholdID: household.ID, Name: FirstBudgetName}
+		if err := model.Create(ctx, &account); err != nil {
+			return err
+		}
+
+		b := Budget{Household: household, Budget: account}
 		for _, details := range s.Members {
-			member, err := CreateMember(ctx, household.ID, details)
+			member, err := CreateMember(ctx, b, details)
 			if err != nil {
 				return err
 			}
@@ -250,13 +278,21 @@ func CreateLogin(ctx context.Context, householdID int64, name, email, password s
 }
 
 // RemoveLogin stops someone signing in. Nobody can remove themselves, so a household always keeps
-// one login.
+// one login. Their private budgets are archived so nobody else sees them.
 func RemoveLogin(ctx context.Context, current *models.User, user models.User) error {
 	if user.ID == current.ID {
 		return &Problem{"user", "You can't remove your own login."}
 	}
 
-	return model.Delete(ctx, &user)
+	now := date.Now(ctx)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		_, err := db.Table("budgets").WhereEq("owner_user_id", user.ID).WhereNull("archived_at").Update(ctx, db.Values{"archived_at": now, "updated_at": now})
+		if err != nil {
+			return err
+		}
+
+		return model.Delete(ctx, &user)
+	})
 }
 
 func householdName(person string) string {

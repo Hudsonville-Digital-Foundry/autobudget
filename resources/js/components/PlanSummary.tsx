@@ -11,7 +11,7 @@ export function StatusBadge({ status, plan }: { status: Status; plan: Pick<Plan,
 
 /** The number: what each person moves on their next payday, and what it settles to. */
 export default function PlanSummary({ plan }: { plan: Plan }) {
-    const catchingUp = plan.transfers.some((transfer) => transfer.amount !== transfer.steady);
+    const catchingUp = plan.transfers.some((transfer) => transfer.amount !== base(transfer));
 
     return (
         <div className="space-y-4">
@@ -22,19 +22,24 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
                         className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
                     >
                         <span className="text-sm text-muted-foreground">
-                            {plan.transfers.length > 1 ? `${transfer.name} moves` : 'Move'} on{' '}
-                            {weekday(transfer.payday)}, {shortDate(transfer.payday)}
+                            {transfer.deposit > 0
+                                ? `${plan.transfers.length > 1 ? `${transfer.name}'s paycheck puts in` : 'Goes in'}`
+                                : `${plan.transfers.length > 1 ? `${transfer.name} moves` : 'Move'}`}{' '}
+                            on {weekday(transfer.payday)}, {shortDate(transfer.payday)}
                         </span>
                         <span className="text-3xl font-semibold tracking-tight tabular-nums">
                             {money(transfer.amount)}
                         </span>
+                        {transfer.deposit > 0 && (
+                            <span className="w-full text-sm text-muted-foreground">{depositNote(transfer)}</span>
+                        )}
                     </li>
                 ))}
             </ul>
             {catchingUp && (
                 <ul className="space-y-1 text-sm text-muted-foreground">
                     {plan.transfers
-                        .filter((transfer) => transfer.amount !== transfer.steady)
+                        .filter((transfer) => transfer.amount !== base(transfer))
                         .map((transfer) => (
                             <li key={transfer.member_id}>{catchUpNote(plan, transfer, plan.transfers.length > 1)}</li>
                         ))}
@@ -47,6 +52,18 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
             )}
         </div>
     );
+}
+
+/** What lands each payday before catch-up: the direct-deposit split, or the steady transfer. */
+function base(transfer: Transfer): number {
+    return transfer.deposit > 0 ? transfer.deposit : transfer.steady;
+}
+
+function depositNote(transfer: Transfer): string {
+    const extra = transfer.amount - transfer.deposit;
+    if (extra <= 0) return `${money(transfer.deposit)} arrives by direct deposit. Nothing to move by hand.`;
+
+    return `${money(transfer.deposit)} arrives by direct deposit. Move ${money(extra)} more by hand.`;
 }
 
 /**
@@ -63,7 +80,7 @@ function catchUpNote(plan: Plan, transfer: Transfer, named: boolean): string {
     if (drop && drop !== settles) parts.push(`It drops to ${money(drop.amount)} on ${shortDate(drop.date)}`);
     if (settles) {
         parts.push(
-            `${drop && drop !== settles ? 'and settles' : 'It settles'} at ${money(transfer.steady)} from ${shortDate(settles.date)}.`,
+            `${drop && drop !== settles ? 'and settles' : 'It settles'} at ${money(base(transfer))} from ${shortDate(settles.date)}.`,
         );
     } else if (drop) {
         parts[parts.length - 1] += '.';

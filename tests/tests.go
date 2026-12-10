@@ -94,3 +94,15 @@ func SetAsides(t testing.TB, c *laraveltest.Client, user *models.User) []models.
 
 	return setAsides
 }
+
+// Budgets are the household's budgets that aren't archived, oldest first.
+func Budgets(t testing.TB, c *laraveltest.Client, user *models.User) []models.Budget {
+	t.Helper()
+
+	budgets, err := model.Query[models.Budget]().WhereEq("household_id", user.HouseholdID).WhereNull("archived_at").OrderBy("id").Get(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return budgets
+}

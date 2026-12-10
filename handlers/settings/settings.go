@@ -9,6 +9,7 @@ import (
 	"autobudget/actions"
 	"autobudget/budget"
 	"autobudget/models"
+	"autobudget/services"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -35,5 +36,16 @@ func Show(r *web.Request) *web.Response {
 		"cushion":         plan.Cushion,
 		"default_cushion": budget.DefaultCushion(b.Input(b.Today(r)).SetAsides),
 		"logins":          logins,
+		"sso":             sso(r, user),
 	})
+}
+
+// sso is the single sign-on provider's name and whether this login is linked, or nil when single
+// sign-on is off.
+func sso(r *web.Request, user *models.User) map[string]any {
+	cfg := services.From(r).OIDC
+	if !cfg.Enabled() {
+		return nil
+	}
+	return map[string]any{"name": cfg.Name, "linked": user.OIDCSubject != nil}
 }

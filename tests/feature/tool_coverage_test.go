@@ -31,6 +31,7 @@ var withoutTools = map[string]string{
 	"POST /logout":                         "Signs the person out of the browser.",
 	"POST /settings/logins":                "Sets someone's password, which a person does themselves.",
 	"DELETE /settings/logins/{user}":       "Decides who can sign in, which a person does themselves.",
+	"DELETE /settings/sso":                 "Unlinks single sign-on from the browser, which a person does themselves.",
 	"POST /settings/connections":           "Makes an MCP token, which an MCP client can't use to make more.",
 	"DELETE /settings/connections/{token}": "Disconnects an MCP client, which a person does themselves.",
 	"POST /oauth/authorize":                "The person's own consent to an MCP client.",

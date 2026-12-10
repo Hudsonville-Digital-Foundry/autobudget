@@ -21,7 +21,24 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `DATABASE_URL` | `sqlite:storage/app/autobudget.sqlite` | A SQLite file, or `postgres://user:password@host/autobudget` for PostgreSQL. |
 | `TRUSTED_PROXIES` | empty | The reverse proxy's addresses or networks, so the app sees https. |
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
+| `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
 | `SEED_DEMO_DATA` | `false` | Loads a sample household on first start (`demo@autobudget.test`, password `password`). |
+
+## Single sign-on with Pocket ID
+
+Autobudget can sign people in through [Pocket ID](https://pocket-id.org) or any other OpenID Connect provider. Password sign-in keeps working alongside it.
+
+1. In Pocket ID, add an OIDC client named Autobudget with the callback URL `https://<your Autobudget address>/login/sso/callback`. Leave PKCE on.
+2. Set these on Autobudget and restart it:
+
+    | Variable | Example |
+    | --- | --- |
+    | `AUTOBUDGET_OIDC_NAME` | `Pocket ID` (the sign-in button says "Sign in with Pocket ID") |
+    | `AUTOBUDGET_OIDC_ISSUER` | `https://id.example.com` |
+    | `AUTOBUDGET_OIDC_CLIENT_ID` | the client ID Pocket ID shows |
+    | `AUTOBUDGET_OIDC_CLIENT_SECRET` | the client secret, or empty for a public client |
+
+Single sign-on only signs in logins that already exist; it never creates a household or a login. The first time someone signs in, Autobudget matches them to a login by email address, but only when the provider says the address is verified (in Pocket ID, an admin turns on verified emails under Application Configuration). Anyone can also link their login from **Settings** while signed in with their password. After that, the provider's account ID is what matches, so changing the email address in either place doesn't matter. Unlinking is in **Settings** too.
 
 ## Behind a reverse proxy
 

@@ -7,6 +7,7 @@ Bills that pay themselves. Autobudget runs a separate bills account the way a mo
 - **Catch-up, spread out.** Starting late or coming up short? The shortfall is spread over the paychecks before the bill that needs it.
 - **A cushion.** One month of bills by default, built over six paychecks.
 - **Payday check-in.** Enter the balance; the plan starts from the real number and tells you if you're on track, ahead, or catching up.
+- **Single sign-on.** Optional sign-in through Pocket ID or another OpenID Connect provider.
 - **AI connections.** An MCP server with tools for Claude to check status, run reports, and make changes.
 
 Read [how it works](docs/how-it-works.md), [self-hosting](docs/self-hosting.md), and [AI connections](docs/ai.md).

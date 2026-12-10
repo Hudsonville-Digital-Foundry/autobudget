@@ -13,6 +13,7 @@ import (
 
 	"autobudget/handlers/setup"
 	"autobudget/models"
+	"autobudget/services"
 )
 
 type Login struct {
@@ -42,7 +43,12 @@ func Create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Auth/Login", inertia.Props{"can_sign_up": open})
+	sso := services.From(r).OIDC
+	var ssoName *string
+	if sso.Enabled() {
+		ssoName = &sso.Name
+	}
+	return inertia.Render("Auth/Login", inertia.Props{"can_sign_up": open, "sso": ssoName})
 }
 
 func Store(r *web.Request) *web.Response {

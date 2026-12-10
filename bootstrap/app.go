@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -16,6 +17,7 @@ import (
 	"autobudget/database/migrations"
 	"autobudget/database/schema"
 	"autobudget/database/seeders"
+	"autobudget/mailers"
 	"autobudget/mcp"
 	"autobudget/models"
 	"autobudget/resources"
@@ -54,7 +56,15 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: []laravel.Package{trustedProxies{}, mcp.New()},
+		// A self-hosted Autobudget is one process, so payday emails go out from the server itself.
+		Ticks: []laravel.Tick{{
+			Name:   "payday-emails",
+			Every:  10 * time.Minute,
+			Jitter: time.Minute,
+			When:   func(host laravel.Host) bool { return host.IsServer() },
+			Run:    commands.SendPaydayEmails,
+		}},
+		Packages: []laravel.Package{trustedProxies{}, mcp.New(), mailers.Package{}},
 	}
 }
 

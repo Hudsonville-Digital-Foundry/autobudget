@@ -25,6 +25,7 @@ interface Props {
     default_cushion: number;
     logins: AuthUser[];
     sso: { name: string; linked: boolean } | null;
+    payday_emails: boolean;
 }
 
 export default function Household({
@@ -37,6 +38,7 @@ export default function Household({
     default_cushion,
     logins,
     sso,
+    payday_emails,
 }: Props) {
     const [editing, setEditing] = useState<{ id: number; draft: MemberDraft } | null>(null);
     const [adding, setAdding] = useState(false);
@@ -186,6 +188,25 @@ export default function Household({
                         ))}
                     </Table>
                     <LoginForm />
+                </Panel>
+
+                <Panel
+                    title="Payday email"
+                    description="Your direct-deposit splits do the work, so this is off unless you want it. When it's on, you get an email on the morning of a payday only if something needs a hand: money to move yourself, a split to change, or a shortfall."
+                >
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                            checked={payday_emails}
+                            onChange={(e) =>
+                                router.put(
+                                    '/settings/emails',
+                                    { payday_emails: e.target.checked },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                        Email me when a payday needs something from me
+                    </label>
                 </Panel>
 
                 {sso && (

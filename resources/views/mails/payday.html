@@ -1,0 +1,22 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Payday, {{.Day}}</h1>
+<p>Good morning, {{.Name}}. Your direct-deposit splits don't cover everything today, so here's what needs a hand.</p>
+{{range .Budgets}}
+{{template "mail::panel" (render "budget" .)}}
+{{end}}
+<p>Once the money lands, check in with the balance so the plan starts from the real number.</p>
+{{template "mail::button" (dict "Label" "Check in" "URL" (url "/"))}}
+{{end}}
+
+{{define "budget"}}
+<strong>{{.Name}}</strong> &middot; {{.StatusText}}<br>
+{{$budget := .Name}}
+{{range .Transfers}}{{.Line $budget}}<br>{{end}}
+{{with .NeededNowLine}}{{.}}<br>{{end}}
+{{range .Cards}}{{.Line}}<br>{{end}}
+{{range .Splits}}{{.Line}}<br>{{end}}
+{{end}}
+
+{{define "subcopy"}}You get this email only when a payday needs something from you. Turn it off in Autobudget under Settings.{{end}}

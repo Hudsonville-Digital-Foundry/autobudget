@@ -149,10 +149,10 @@ func (b Budget) Location() *time.Location {
 	return time.UTC
 }
 
-// Input turns the budget into the math's input. With no check-in yet, the account starts empty
-// today.
+// Input turns the budget into the math's input. With no check-in yet, the account was empty at
+// the end of yesterday, so a paycheck that lands today still counts as one to move.
 func (b Budget) Input(today date.Date) budget.Input {
-	in := budget.Input{Today: today, Cushion: b.Budget.Cushion, BalanceOn: today}
+	in := budget.Input{Today: today, Cushion: b.Budget.Cushion, BalanceOn: today.AddDays(-1)}
 	if b.LastCheckIn != nil {
 		in.Balance, in.BalanceOn = b.LastCheckIn.Balance, b.LastCheckIn.On
 	}

@@ -1,0 +1,72 @@
+---
+import '@fontsource-variable/instrument-sans';
+import '../styles/marketing.css';
+import { repo, url } from '../site';
+
+interface Props {
+    title: string;
+    description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={canonical} />
+        <meta name="color-scheme" content="light dark" />
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to content</a>
+        <header class="nav">
+            <div class="wrap nav-inner">
+                <a class="brand" href={url()}>
+                    <svg viewBox="0 0 32 32" aria-hidden="true"
+                        ><rect width="32" height="32" rx="7" fill="#0f766e"></rect><path
+                            d="M9 23h14M11 23v-5M16 23v-9M21 23v-13"
+                            stroke="#fff"
+                            stroke-width="2.6"
+                            stroke-linecap="round"></path></svg
+                    >
+                    Autobudget
+                </a>
+                <nav aria-label="Main">
+                    <a class="hide-sm" href={url('#how')}>How it works</a>
+                    <a class="hide-sm" href={url('#self-host')}>Self-hosting</a>
+                    <a href={url('docs/')}>Docs</a>
+                    <a class="hide-sm" href={url('docs/license/')}>License</a>
+                    <a class="button small" href={repo}>GitHub</a>
+                </nav>
+            </div>
+        </header>
+        <main id="main">
+            <slot />
+        </main>
+        <footer class="footer">
+            <div class="wrap footer-inner">
+                <p>
+                    Autobudget is made by Hudsonville Digital Foundry in West Michigan. Open source under the
+                    AGPL-3.0.
+                </p>
+                <nav aria-label="Footer">
+                    <a href={url('docs/')}>Docs</a>
+                    <a href={url('docs/how-it-works/')}>How it works</a>
+                    <a href={url('docs/self-hosting/')}>Self-hosting</a>
+                    <a href={url('docs/license/')}>License</a>
+                    <a href={repo}>GitHub</a>
+                </nav>
+            </div>
+        </footer>
+    </body>
+</html>

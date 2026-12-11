@@ -1,0 +1,14 @@
+# The marketing and docs site, served as static files by a Cloudflare Worker.
+# Workers Builds runs `npm run build` and then `npx wrangler deploy` from this folder.
+name = "autobudget-www"
+account_id = "a4d0d1d78d27ace242a34b77894fce25"
+compatibility_date = "2026-12-01"
+
+routes = [{ pattern = "autobudget.hudsonvilledigital.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"
+
+[observability]
+enabled = true

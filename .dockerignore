@@ -5,6 +5,7 @@
 storage/framework/air*
 storage/*.sqlite*
 node_modules
+site
 public/build
 public/hot
 bootstrap/ssr

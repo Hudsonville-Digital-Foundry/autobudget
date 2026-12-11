@@ -1,0 +1,318 @@
+---
+import Phone from '../components/Phone.astro';
+import Shot from '../components/Shot.astro';
+import Marketing from '../layouts/Marketing.astro';
+import { repo, url } from '../site';
+
+import bankSync from '../assets/shots/bank-sync.webp';
+import billsAndGoals from '../assets/shots/bills-and-goals.webp';
+import escrowSplit from '../assets/shots/escrow-split.webp';
+import forecast from '../assets/shots/forecast.webp';
+import homeBills from '../assets/shots/home-bills.webp';
+import homeEscrow from '../assets/shots/home-escrow.webp';
+import phoneBills from '../assets/shots/phone-bills.webp';
+import phoneHome from '../assets/shots/phone-home.webp';
+import setupNumber from '../assets/shots/setup-number.webp';
+
+const steps = [
+    {
+        title: 'List what the account pays for',
+        body: 'Rent, car insurance every six months, the water bill every quarter, holiday gifts by December. Each is a set-aside with an amount and a due date.',
+    },
+    {
+        title: 'Add each paycheck',
+        body: 'Weekly, every two weeks, twice a month, or monthly. Shared bills split by take-home pay, or go to one person.',
+    },
+    {
+        title: 'Move one number each payday',
+        body: 'Autobudget works out the steady transfer that covers every bill on time, plus a cushion. Set it as a direct-deposit split and the account runs itself.',
+    },
+];
+
+const features = [
+    {
+        id: 'number',
+        kicker: 'The steady transfer',
+        title: 'One number per paycheck',
+        body: 'Every set-aside costs a fixed amount a year. Autobudget divides that across your paychecks the way a mortgage servicer runs an escrow account, so the big bills are already saved for when they arrive.',
+        points: [
+            'Weekly and every-two-weeks bills counted every time they come due',
+            'A cushion of one month of bills, or your own amount',
+            'A one-time goal saved over the paydays before it',
+        ],
+        image: homeBills,
+        alt: 'The home page with each person’s next transfer, the account status, a credit card autopay, and what’s coming up',
+        phone: phoneHome,
+        phoneAlt: 'The same home page on a phone',
+        doc: 'docs/how-it-works/#the-steady-transfer',
+    },
+    {
+        id: 'catch-up',
+        kicker: 'Catch-up',
+        title: 'Starting late is fine',
+        body: 'Most people start partway through the year, with the car insurance due in two months. Autobudget spreads the shortfall over the paydays before each due date, so the transfer starts higher and tapers back to the steady amount.',
+        points: [
+            'Says on track, catching up, or ahead',
+            'Tells you to move money right away only when a bill would come up short',
+            'Your first number on the last step of setup',
+        ],
+        image: setupNumber,
+        alt: 'The last step of setup showing what to move on the next payday while the account catches up',
+        doc: 'docs/how-it-works/#the-projection-and-catch-up',
+    },
+    {
+        id: 'splits',
+        kicker: 'Budgets and direct-deposit splits',
+        title: 'Let payroll do the moving',
+        body: 'Run more than one account this way, such as the bills account, a house escrow account, or your own private budget. Tell Autobudget the fixed amount each paycheck deposits into each account, and it says when a split should go up or down.',
+        points: [
+            'Nothing to do on a normal payday',
+            'Private budgets only the person who made them can see',
+            'A clear “move this much now” for the odd one-off',
+        ],
+        image: homeEscrow,
+        alt: 'A house escrow budget covered by direct deposit, with a suggestion to lower the split',
+        doc: 'docs/how-it-works/#direct-deposit-splits',
+    },
+    {
+        id: 'cards',
+        kicker: 'Credit cards',
+        title: 'Keep the rewards, keep the timing right',
+        body: 'Charge bills to a rewards card that the account pays off in full by autopay. Autobudget follows each statement, so the money is there for the autopay and the steady transfer stays the same.',
+        points: [
+            'Statement close day and autopay day for each card',
+            'Expected statement and next autopay on the bills page',
+            'Bills on the card marked right in the list',
+        ],
+        image: billsAndGoals,
+        alt: 'The bills and goals list with per-payday amounts and a bill charged to a rewards card',
+        phone: phoneBills,
+        phoneAlt: 'The bills list on a phone',
+        doc: 'docs/how-it-works/#credit-cards',
+    },
+    {
+        id: 'forecast',
+        kicker: 'Forecast',
+        title: 'See the whole year before it happens',
+        body: 'Every month for the next year, where the account should stand if each transfer goes in as planned, and which months dip into the cushion while it builds.',
+        points: [
+            'Try a change before you make it, such as dropping the second car',
+            'History of every balance, typed in or synced',
+            'An optional email only when a payday needs something from you',
+        ],
+        image: forecast,
+        alt: 'The forecast with a bar for each month of the coming year',
+        doc: 'docs/how-it-works/#the-projection-and-catch-up',
+    },
+    {
+        id: 'bank-sync',
+        kicker: 'Bank sync',
+        title: 'Balances that keep themselves current',
+        body: 'Connect your bank through SimpleFIN Bridge, about $15 a year, and each budget checks itself in every few hours. Read only: Autobudget can see balances and recent transactions and can never move money.',
+        points: [
+            'Each login sees only the bank accounts it connected',
+            'A balance you type in always wins over a synced one',
+            'Recent transactions kept for reading and reports',
+        ],
+        image: bankSync,
+        alt: 'Bank sync settings with a checking account linked to a budget',
+        doc: 'docs/how-it-works/#bank-sync',
+    },
+];
+
+const runs = ['Docker', 'Docker Compose', 'Kubernetes', 'Any Linux server', 'A home server or NAS'];
+---
+
+<Marketing
+    title="Autobudget: run your bills account like an escrow account"
+    description="List your bills and goals, add your paychecks, and Autobudget tells you the one amount to move each payday. Open source and self-hosted."
+>
+    <section class="hero">
+        <div class="wrap hero-grid">
+            <div class="hero-copy">
+                <p class="eyebrow">Open source and self-hosted</p>
+                <h1>One number to move each payday. Every bill covered.</h1>
+                <p class="lede">
+                    Autobudget runs your bills account the way a mortgage servicer runs an escrow account. List what
+                    the account pays for, add your paychecks, and it works out the transfer that keeps the account from
+                    ever running short.
+                </p>
+                <div class="actions">
+                    <a class="button" href={url('docs/self-hosting/')}>Run Autobudget</a>
+                    <a class="button ghost" href={url('docs/how-it-works/')}>See how it works</a>
+                </div>
+                <p class="fine">For households with one paycheck or several. No categories, no receipts to sort.</p>
+            </div>
+            <div class="hero-art">
+                <Shot src={homeBills} alt="The Autobudget home page with each person’s next transfer and what’s coming up" eager />
+                <Phone src={phoneHome} alt="The home page on a phone" class="hero-phone" eager />
+            </div>
+        </div>
+    </section>
+
+    <section class="audience">
+        <div class="wrap">
+            <p>
+                Made for households that want their bills handled in the background: set the transfers once, let
+                direct deposit do the work, and check in when something changes.
+            </p>
+        </div>
+    </section>
+
+    <section id="how" class="trust">
+        <div class="wrap">
+            <header class="section-head">
+                <p class="eyebrow">How it works</p>
+                <h2>Three steps, then it runs itself</h2>
+            </header>
+            <div class="cards">
+                {
+                    steps.map((s) => (
+                        <div class="card">
+                            <h3>{s.title}</h3>
+                            <p>{s.body}</p>
+                        </div>
+                    ))
+                }
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="features">
+        <div class="wrap">
+            <header class="section-head">
+                <p class="eyebrow">Features</p>
+                <h2>Simple on the surface, careful underneath</h2>
+                <p>All the math lives in one place, works in whole cents, and is written up in plain words in the docs.</p>
+            </header>
+
+            {
+                features.map((f, i) => (
+                    <article id={f.id} class:list={['feature', { flip: i % 2 === 1 }]}>
+                        <div class="feature-copy">
+                            <p class="kicker">{f.kicker}</p>
+                            <h3>{f.title}</h3>
+                            <p>{f.body}</p>
+                            <ul>
+                                {f.points.map((p) => (
+                                    <li>{p}</li>
+                                ))}
+                            </ul>
+                            <a class="more" href={url(f.doc)}>
+                                Read how it works
+                            </a>
+                        </div>
+                        <div class:list={['feature-art', { 'with-phone': f.phone }]}>
+                            <Shot src={f.image} alt={f.alt} />
+                            {f.phone && <Phone src={f.phone} alt={f.phoneAlt ?? ''} class="feature-phone" />}
+                        </div>
+                    </article>
+                ))
+            }
+        </div>
+    </section>
+
+    <section id="self-host" class="selfhost">
+        <div class="wrap selfhost-grid">
+            <div>
+                <p class="eyebrow">Self-hosting</p>
+                <h2>Your money stays on your own server</h2>
+                <p>
+                    Autobudget is one small container with a SQLite file, so it runs happily on a home server. Use
+                    PostgreSQL if you prefer. Sign in with a password or your own single sign-on, such as Pocket ID.
+                </p>
+                <ul class="targets">
+                    {runs.map((t) => <li>{t}</li>)}
+                </ul>
+                <a class="button light" href={url('docs/self-hosting/')}>Read the self-hosting guide</a>
+            </div>
+            <div class="terminal" aria-label="Start command">
+                <div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+                <pre><code><span class="prompt">$</span> docker compose up -d</code></pre>
+                <p>
+                    Open it in a browser and the first visit sets up your household. Add the people who share it, and
+                    each gets their own login.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section class="split">
+        <div class="wrap split-grid">
+            <div class="panel">
+                <p class="eyebrow">AI</p>
+                <h2>Ask Claude about your budget</h2>
+                <p>
+                    Autobudget is an MCP server. Connect Claude to check whether the transfers went in, find what you
+                    spent at the grocery store, or try a change before you make it. Anything it changes, it asks first.
+                </p>
+                <a class="more" href={url('docs/ai/')}>Connect Claude</a>
+            </div>
+            <div class="panel">
+                <p class="eyebrow">Moving in</p>
+                <h2>Coming from the first Autobudget?</h2>
+                <p>
+                    One command reads your bills, paychecks, goals, and cushion from the first version and brings them
+                    across. It shows what it would do before it writes anything.
+                </p>
+                <a class="more" href={url('docs/self-hosting/#moving-from-the-first-autobudget')}>Bring your budget across</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="faq">
+        <div class="wrap faq-wrap">
+            <header class="section-head">
+                <p class="eyebrow">Questions</p>
+                <h2>Good to know</h2>
+            </header>
+            <details>
+                <summary>Is it open source?</summary>
+                <p>
+                    Yes. Autobudget is open source under the AGPL-3.0. You can read, run, change, and host all of its
+                    code. If you change it and others use your copy over a network, you share those changes.
+                </p>
+            </details>
+            <details>
+                <summary>What does it cost?</summary>
+                <p>
+                    Nothing to run it yourself. Bank sync goes through SimpleFIN Bridge, which costs about $15 a year,
+                    and it's optional.
+                </p>
+            </details>
+            <details>
+                <summary>Does it track my spending?</summary>
+                <p>
+                    No. Autobudget plans the account your bills come out of. There are no categories to sort, and the
+                    math never looks at transactions. Bank sync only keeps balances current and keeps recent
+                    transactions for you or Claude to read.
+                </p>
+            </details>
+            <details>
+                <summary>What is an escrow account?</summary>
+                <p>
+                    A mortgage servicer collects a little of your property tax and insurance with every payment, keeps
+                    a small cushion, and pays the bills when they come due. Autobudget does the same for every bill a
+                    household has.
+                </p>
+            </details>
+            <details>
+                <summary>Is it ready to use?</summary>
+                <p>
+                    Autobudget is in early development, on a framework that is still in beta, so expect changes. Follow
+                    along on <a href={repo}>GitHub</a>.
+                </p>
+            </details>
+        </div>
+    </section>
+
+    <section class="cta">
+        <div class="wrap">
+            <h2>Set the transfers once. Let payday do the rest.</h2>
+            <div class="actions center">
+                <a class="button" href={url('docs/self-hosting/')}>Run Autobudget</a>
+                <a class="button ghost" href={url('docs/')}>Read the docs</a>
+            </div>
+        </div>
+    </section>
+</Marketing>

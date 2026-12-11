@@ -39,7 +39,7 @@ export default function AppLayout({ title, children }: { title: string; children
                 <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-3">
                     <Link href="/" className="flex items-center gap-2 font-semibold">
                         <Logo />
-                        <span className="max-sm:sr-only">Autobudget</span>
+                        <span className="max-sm:sr-only">Autobudget 2</span>
                     </Link>
                     <BudgetSwitcher />
                     <div className="ml-auto flex items-center gap-1">

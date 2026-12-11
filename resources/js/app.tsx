@@ -19,7 +19,7 @@ function resolve(name: string) {
 void createInertiaApp({
     serverHead: true,
     resolve,
-    title: (title) => (title && title !== 'Autobudget' ? `${title} · Autobudget` : 'Autobudget'),
+    title: (title) => (title && title !== 'Autobudget 2' ? `${title} · Autobudget 2` : 'Autobudget 2'),
     progress: {
         color: 'var(--primary)',
     },

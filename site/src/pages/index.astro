@@ -124,7 +124,7 @@ const runs = ['Docker', 'Docker Compose', 'Kubernetes', 'Any Linux server', 'A h
 ---
 
 <Marketing
-    title="Autobudget: run your bills account like an escrow account"
+    title="Autobudget 2: run your bills account like an escrow account"
     description="List your bills and goals, add your paychecks, and Autobudget tells you the one amount to move each payday. Open source and self-hosted."
 >
     <section class="hero">
@@ -133,7 +133,7 @@ const runs = ['Docker', 'Docker Compose', 'Kubernetes', 'Any Linux server', 'A h
                 <p class="eyebrow">Open source and self-hosted</p>
                 <h1>One number to move each payday. Every bill covered.</h1>
                 <p class="lede">
-                    Autobudget runs your bills account the way a mortgage servicer runs an escrow account. List what
+                    Autobudget 2 runs your bills account the way a mortgage servicer runs an escrow account. List what
                     the account pays for, add your paychecks, and it works out the transfer that keeps the account from
                     ever running short.
                 </p>
@@ -266,6 +266,36 @@ const runs = ['Docker', 'Docker Compose', 'Kubernetes', 'Any Linux server', 'A h
                 <p class="eyebrow">Questions</p>
                 <h2>Good to know</h2>
             </header>
+            <details>
+                <summary>Why "2"? What happened to the first Autobudget?</summary>
+                <p>
+                    The first Autobudget, from spring 2026, was a hosted web app built around the same two-account
+                    idea. Using it taught us what this version is built on:
+                </p>
+                <ul>
+                    <li>
+                        Start with the bills. The first version asked for payroll details first and opened on an empty
+                        dashboard. Setup here starts with what the account pays for and ends on your number.
+                    </li>
+                    <li>
+                        Most people start partway through the year. The first version assumed the account was already
+                        full, so a new budget could fall short on the first big bill. Catch-up fixes that.
+                    </li>
+                    <li>
+                        Keep the math in one place. Weekly bills were counted once a month while paychecks were counted
+                        every week, so the numbers drifted. All the math now lives in one tested package, in whole
+                        cents.
+                    </li>
+                    <li>
+                        Check against the real balance. The first version never asked what was in the account, so it
+                        couldn't say whether you were on track. Payday check-ins do.
+                    </li>
+                    <li>
+                        Plain words. Buffer, DD split, and escrow months became cushion, set-aside, and on track.
+                    </li>
+                </ul>
+                <p>It's also self-hosted and open source now, so your budget stays on a server you run.</p>
+            </details>
             <details>
                 <summary>Is it open source?</summary>
                 <p>

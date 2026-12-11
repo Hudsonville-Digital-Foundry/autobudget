@@ -593,9 +593,14 @@ details[open] summary::after {
     content: '\2212';
 }
 
-details p {
+details p,
+details ul {
     color: var(--muted);
     margin: 12px 0 0;
+}
+
+details li + li {
+    margin-top: 6px;
 }
 
 /* Closing */

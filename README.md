@@ -1,6 +1,6 @@
-# Autobudget
+# Autobudget 2
 
-Bills that pay themselves. Autobudget runs a separate bills account the way a mortgage servicer runs an escrow account: tell it when your household gets paid and what you owe, and it works out one number, how much to move to the bills account each payday so every bill and goal is covered on time, even the ones that come once or twice a year.
+Bills that pay themselves. Autobudget 2 runs a separate bills account the way a mortgage servicer runs an escrow account: tell it when your household gets paid and what you owe, and it works out one number, how much to move to the bills account each payday so every bill and goal is covered on time, even the ones that come once or twice a year.
 
 - **Set-asides.** Every bill and goal, with its amount and how often it's due.
 - **One number per paycheck.** Several people and pay schedules in one household, with shared bills split by income or evenly.
@@ -11,6 +11,10 @@ Bills that pay themselves. Autobudget runs a separate bills account the way a mo
 - **AI connections.** An MCP server with tools for Claude to check status, run reports, and make changes.
 
 Read [how it works](docs/how-it-works.md), [self-hosting](docs/self-hosting.md), and [AI connections](docs/ai.md).
+
+## Why "2"
+
+Autobudget 2 is a fresh start on the same idea. The first Autobudget (spring 2026) was a hosted Next.js app. It asked for payroll first and opened on an empty dashboard, assumed every budget started the year fully funded, counted weekly bills once a month while counting weekly paychecks every week, and never stored the account balance, so it couldn't tell you whether you were on track. This version starts from the bills, spreads catch-up over the paychecks before each due date, keeps all the math in `budget/` in whole cents, and checks itself against the real balance on payday. `autobudget import:old-app` brings an account across from the first version.
 
 ## Quick start
 

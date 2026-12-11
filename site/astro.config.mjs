@@ -12,7 +12,7 @@ export default defineConfig({
     trailingSlash: 'always',
     integrations: [
         starlight({
-            title: 'Autobudget',
+            title: 'Autobudget 2',
             description:
                 'An open source budgeting app that runs your bills account like an escrow account: one number to move each payday, worked out for you.',
             logo: { src: './src/assets/mark.svg', replacesTitle: false },

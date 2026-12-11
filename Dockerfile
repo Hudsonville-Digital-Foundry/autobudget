@@ -27,7 +27,8 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 RUN mkdir -p storage/app storage/logs && chmod +x /usr/local/bin/entrypoint
 
 # SQLite in the storage volume unless DATABASE_URL says otherwise.
-ENV APP_ENV=production \
+ENV APP_NAME="Autobudget 2" \
+    APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     SERVER_HOST=0.0.0.0 \

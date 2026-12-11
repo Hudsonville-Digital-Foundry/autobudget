@@ -20,7 +20,7 @@ export default function GuestLayout({
             <main className={wide ? 'mx-auto max-w-2xl' : 'mx-auto max-w-sm'}>
                 <div className="mb-8 flex items-center justify-center gap-2 text-lg font-semibold">
                     <Logo />
-                    Autobudget
+                    Autobudget 2
                 </div>
                 {heading && <h1 className="mb-6 text-center text-2xl font-semibold tracking-tight">{heading}</h1>}
                 {children}

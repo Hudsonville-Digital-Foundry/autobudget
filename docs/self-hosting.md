@@ -61,6 +61,25 @@ Direct-deposit splits normally do the work, so the payday email is off unless a 
 
 Bank sync through SimpleFIN needs nothing to set up on the server. Each person connects their own bank in **Settings > Bank sync**, and `serve` syncs every few hours. The access SimpleFIN hands back is stored encrypted with the app key. `autobudget bank:sync` syncs any connection that's due now.
 
+## Moving from the first Autobudget
+
+`autobudget import:old-app` copies one account from the first Autobudget (the Next.js app on Neon) into a budget here. It reads the old database directly and changes nothing there.
+
+1. Set `OLD_APP_DATABASE_URL` to the old database's connection string from Neon (`postgresql://...?sslmode=require`).
+2. Run `autobudget import:old-app --email you@example.com` to see what it would do. Nothing is saved yet.
+3. Add `--write` to import. `--into` picks a different login here by email, and `--budget` a budget other than the login's first.
+
+What comes across:
+
+| Old app | Here |
+| --- | --- |
+| Paycheck | A member with the same schedule and take-home pay, named by first name. If the budget already has a member with that name, it's reused. |
+| Active bills | Bills on their real schedule: weekly and every-two-weeks bills now repeat that often, which the old app counted only once a month. A twice-a-month bill becomes two monthly bills half a month apart. |
+| Savings goals | A goal for what's left, due on the payday when the old per-paycheck amount would have reached it. Finished goals are left out. |
+| Buffer | The cushion. One month of bills stays automatic; other amounts are fixed. |
+
+Paused and draft bills, payment history, and the round-up setting are left out. The old app never stored the account balance, so check in once afterward or link the account in Bank sync. Running the import again skips anything the budget already has by name.
+
 ## Behind a reverse proxy
 
 Terminate TLS at the proxy, point it at port 8000, and set `APP_URL` to the https address and `TRUSTED_PROXIES` to the proxy's network. Health checks can use `/up`.

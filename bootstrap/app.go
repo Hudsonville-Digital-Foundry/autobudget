@@ -56,13 +56,20 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		// A self-hosted Autobudget is one process, so payday emails go out from the server itself.
+		// A self-hosted Autobudget is one process, so payday emails and bank sync run from the server
+		// itself.
 		Ticks: []laravel.Tick{{
 			Name:   "payday-emails",
 			Every:  10 * time.Minute,
 			Jitter: time.Minute,
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.SendPaydayEmails,
+		}, {
+			Name:   "bank-sync",
+			Every:  30 * time.Minute,
+			Jitter: 10 * time.Minute,
+			When:   func(host laravel.Host) bool { return host.IsServer() },
+			Run:    commands.SyncDueBanks,
 		}},
 		Packages: []laravel.Package{trustedProxies{}, mcp.New(), mailers.Package{}},
 	}

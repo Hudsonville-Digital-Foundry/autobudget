@@ -9,6 +9,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"autobudget/handlers/bankaccounts"
+	"autobudget/handlers/banks"
+	"autobudget/handlers/banksyncs"
 	"autobudget/handlers/budgets"
 	"autobudget/handlers/cards"
 	"autobudget/handlers/checkins"
@@ -75,6 +78,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/logins", logins.Store)
 		route.Delete("/settings/logins/{user}", logins.Destroy)
 		route.Put("/settings/emails", emailsettings.Update)
+		route.Get("/settings/banks", banks.Index)
+		route.Post("/settings/banks", banks.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("bank-connect"))
+		route.Delete("/settings/banks/{connection}", banks.Destroy)
+		route.Put("/bank-accounts/{account}", bankaccounts.Update)
+		route.Post("/bank-syncs", banksyncs.Store)
 		route.Get("/settings/sso", singlesignonlinks.Create)
 		route.Delete("/settings/sso", singlesignonlinks.Destroy)
 	})

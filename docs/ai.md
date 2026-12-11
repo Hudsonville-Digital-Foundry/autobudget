@@ -21,6 +21,8 @@ Clients that take a header instead, such as Claude Code, can use a personal toke
 | `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
 | `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays off by autopay. Charge a bill to one with `setasides_update` and `card_id`. |
+| `accounts_list`, `accounts_list_transactions` | Your own bank accounts and recent transactions from bank sync, with search. |
+| `accounts_link`, `accounts_sync` | Make a bank account check in a budget after each sync, or sync now. |
 | `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, and their direct-deposit splits. |
 
 Amounts go in and come out as dollars, such as `"612.00"`.
@@ -29,4 +31,4 @@ Most tools take an optional `budget` argument, an ID or a name from `budgets_lis
 
 ## Spot checks and reports
 
-Pair Autobudget with your bank data in Claude and ask things like "did this month's transfers go in on time?", "which bills went up this year?", or "what happens if we drop the second car?". The read tools give Claude the plan and history; the change tools need your go-ahead like any edit.
+With bank sync on, ask things like "did this month's transfers go in on time?", "what did we spend at the grocery store last month?", "which bills went up this year?", or "what happens if we drop the second car?". The read tools give Claude the plan and history; the change tools need your go-ahead like any edit.

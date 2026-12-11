@@ -1,0 +1,145 @@
+import { Form, router } from '@inertiajs/react';
+
+import { Button, Cell, Field, PageHeader, Panel, Select, Table, inputClass } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { money } from '@/lib/format';
+import type { Budget } from '@/types';
+
+interface BankAccount {
+    id: number;
+    name: string;
+    bank: string;
+    currency: string;
+    balance: number;
+    available: number | null;
+    balance_at: string;
+    budget_id: number | null;
+}
+
+interface Connection {
+    id: number;
+    synced_at: string | null;
+    last_error: string | null;
+    created_at: string;
+    accounts: BankAccount[];
+}
+
+export default function Banks({ connections, budgets }: { connections: Connection[]; budgets: Budget[] }) {
+    return (
+        <AppLayout title="Bank sync">
+            <PageHeader
+                title="Bank sync"
+                description="Link a budget to its bank account and it checks itself in every few hours, so its balance stays current without anyone typing it."
+            />
+            <div className="space-y-6">
+                {connections.map((connection) => (
+                    <Panel
+                        key={connection.id}
+                        title="SimpleFIN"
+                        description={
+                            connection.synced_at
+                                ? `Last synced ${new Date(connection.synced_at).toLocaleString()}. Only you see these accounts.`
+                                : 'Not synced yet. Only you see these accounts.'
+                        }
+                        actions={
+                            <div className="flex gap-2">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        router.post(
+                                            '/bank-syncs',
+                                            { connection_id: connection.id },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    Sync now
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => router.delete(`/settings/banks/${connection.id}`)}
+                                >
+                                    Disconnect
+                                </Button>
+                            </div>
+                        }
+                    >
+                        {connection.last_error && (
+                            <p className="mb-3 rounded bg-warning/10 px-3 py-2 text-sm">{connection.last_error}</p>
+                        )}
+                        <Table
+                            headers={['Account', 'Balance', 'Keeps up to date']}
+                            empty="SimpleFIN didn't share any accounts."
+                        >
+                            {connection.accounts.map((account) => (
+                                <tr key={account.id}>
+                                    <Cell>
+                                        <div className="font-medium">{account.name}</div>
+                                        <div className="text-xs text-muted-foreground">{account.bank}</div>
+                                    </Cell>
+                                    <Cell>
+                                        {account.currency === 'USD'
+                                            ? money(account.balance)
+                                            : `${(account.balance / 100).toFixed(2)} ${account.currency}`}
+                                    </Cell>
+                                    <Cell>
+                                        <Select
+                                            aria-label={`Budget ${account.name} keeps up to date`}
+                                            value={account.budget_id ?? ''}
+                                            onChange={(e) =>
+                                                router.put(
+                                                    `/bank-accounts/${account.id}`,
+                                                    { budget_id: e.target.value ? Number(e.target.value) : null },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            <option value="">No budget</option>
+                                            {budgets.map((budget) => (
+                                                <option key={budget.id} value={budget.id}>
+                                                    {budget.name}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </Cell>
+                                </tr>
+                            ))}
+                        </Table>
+                    </Panel>
+                ))}
+
+                <Panel
+                    title={connections.length ? 'Connect another bank' : 'Connect a bank'}
+                    description="Autobudget reads balances and transactions through SimpleFIN Bridge, which costs about $15 a year. It can only read; it can't move money."
+                >
+                    <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                        <li>
+                            At{' '}
+                            <a href="https://bridge.simplefin.org" className="text-primary hover:underline">
+                                bridge.simplefin.org
+                            </a>
+                            , connect your bank and make a new app connection.
+                        </li>
+                        <li>Copy the setup token it shows and paste it here. A token works once.</li>
+                    </ol>
+                    <Form action="/settings/banks" method="post" className="flex items-start gap-3" resetOnSuccess>
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="flex-1">
+                                    <Field label="Setup token" error={errors.token}>
+                                        <input name="token" autoComplete="off" className={inputClass} />
+                                    </Field>
+                                </div>
+                                <Button type="submit" disabled={processing} className="field-offset">
+                                    Connect
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                </Panel>
+            </div>
+        </AppLayout>
+    );
+}

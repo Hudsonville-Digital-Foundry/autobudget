@@ -231,6 +231,15 @@ export default function Household({
                 )}
 
                 <Panel
+                    title="Bank sync"
+                    description="Link a budget to its bank account through SimpleFIN and it checks itself in every few hours."
+                >
+                    <Link href="/settings/banks" className="text-sm text-primary hover:underline">
+                        Manage bank sync
+                    </Link>
+                </Panel>
+
+                <Panel
                     title="AI connections"
                     description="Use Claude or another MCP client to check on your budget and make changes."
                 >

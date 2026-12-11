@@ -108,3 +108,51 @@ func TestPersonalTokensAreManagedInSettings(t *testing.T) {
 		t.Fatalf("authorization server metadata = %s", res.Body)
 	}
 }
+
+func TestTheMCPAddressServesOnlyTheMachineEndpoints(t *testing.T) {
+	c := tests.New(t, laraveltest.Env(map[string]string{
+		"APP_URL":            "https://autobudget.home.test",
+		"AUTOBUDGET_MCP_URL": "https://autobudget-mcp.example.com",
+	}))
+	user := tests.Household(t, c)
+	token := personalToken(t, c, user)
+	public := "https://autobudget-mcp.example.com"
+
+	var meta map[string]any
+	res := c.Get(public + "/.well-known/oauth-authorization-server").AssertOK()
+	if err := json.Unmarshal([]byte(res.Body), &meta); err != nil {
+		t.Fatalf("authorization server metadata = %s", res.Body)
+	}
+	want := map[string]string{
+		"issuer":                 public,
+		"token_endpoint":         public + "/oauth/token",
+		"registration_endpoint":  public + "/oauth/register",
+		"authorization_endpoint": "https://autobudget.home.test/oauth/authorize",
+	}
+	for key, value := range want {
+		if meta[key] != value {
+			t.Errorf("%s = %v, want %s", key, meta[key], value)
+		}
+	}
+
+	unauthorized := c.PostJSON(public+"/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).AssertUnauthorized()
+	if header := unauthorized.Header.Get("WWW-Authenticate"); !strings.Contains(header, public+"/.well-known/oauth-protected-resource") {
+		t.Errorf("WWW-Authenticate = %q", header)
+	}
+	c.Get(public + "/.well-known/oauth-protected-resource/mcp").AssertOK()
+	c.WithToken(token).PostJSON(public+"/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).AssertOK()
+
+	for _, path := range []string{"/", "/login", "/oauth/authorize", "/settings/connections"} {
+		c.Get(public + path).AssertNotFound()
+	}
+
+	page := tests.Page(c.ActingAs(user).Get("https://autobudget.home.test/settings/connections"), "Mcp/Connections")
+	if !strings.Contains(page.Body, public+"/mcp") {
+		t.Error("the connections page doesn't show the MCP address")
+	}
+
+	inside := c.Get("https://autobudget.home.test/.well-known/oauth-authorization-server").AssertOK()
+	if !strings.Contains(inside.Body, `"token_endpoint":"https://autobudget.home.test/oauth/token"`) {
+		t.Errorf("metadata at APP_URL = %s", inside.Body)
+	}
+}

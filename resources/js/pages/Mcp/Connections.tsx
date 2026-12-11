@@ -11,7 +11,15 @@ interface Connection {
     created_at: string;
 }
 
-export default function Connections({ endpoint, connections }: { endpoint: string; connections: Connection[] }) {
+export default function Connections({
+    endpoint,
+    public_endpoint,
+    connections,
+}: {
+    endpoint: string;
+    public_endpoint: string;
+    connections: Connection[];
+}) {
     const token = usePage().flash?.token;
 
     return (
@@ -22,12 +30,21 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
             />
             <div className="space-y-6">
                 <Panel title="MCP server address">
-                    <code className="block rounded bg-muted px-3 py-2 text-sm">{endpoint}</code>
+                    <code className="block rounded bg-muted px-3 py-2 text-sm">{public_endpoint || endpoint}</code>
                     <p className="mt-3 text-sm text-muted-foreground">
                         In Claude, add a custom connector with this address and sign in when asked. For clients that
                         take a header instead, such as Claude Code, make a personal token below and send it as{' '}
                         <code>Authorization: Bearer &lt;token&gt;</code>.
                     </p>
+                    {public_endpoint && (
+                        <>
+                            <p className="mt-3 text-sm text-muted-foreground">
+                                That address is for Claude's servers. Signing in still happens here, so connect from a
+                                device that can open this page. Apps on your own network can use this address instead:
+                            </p>
+                            <code className="mt-2 block rounded bg-muted px-3 py-2 text-sm">{endpoint}</code>
+                        </>
+                    )}
                 </Panel>
 
                 {typeof token === 'string' && (

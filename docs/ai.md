@@ -8,6 +8,21 @@ In Autobudget, open **Settings**, then **Manage AI connections**, and copy the M
 
 Clients that take a header instead, such as Claude Code, can use a personal token from the same page, sent as `Authorization: Bearer <token>`.
 
+## Keeping Autobudget private
+
+claude.ai, Claude Desktop's custom connectors and the Claude phone apps reach MCP servers from Anthropic's servers, so they need an address on the internet. Apps that run on your own computer, such as Claude Code, can use your private address with a personal token.
+
+To connect claude.ai without making the whole app public, set `AUTOBUDGET_MCP_URL` to a second https address that reaches the same Autobudget, such as `https://autobudget-mcp.example.com`, through a tunnel or proxy. At that address Autobudget answers only:
+
+- `/mcp`
+- `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp`
+- `/.well-known/oauth-authorization-server`
+- `/oauth/register` and `/oauth/token`
+
+Everything else there is a 404. The OAuth metadata at that address sends people to `APP_URL` to sign in and approve the connection, so when you add the connector, use a browser that can reach your private address (at home or on your VPN). Claude's servers then trade the approval for tokens at the public address and refresh them there. Settings > Manage AI connections shows the public address to give Claude.
+
+For a tighter fence, let only [Anthropic's outbound IP addresses](https://platform.claude.com/docs/en/api/ip-addresses#outbound-ip-addresses) reach the public address at your proxy or firewall.
+
 ## Tools
 
 | Tool | What it does |

@@ -20,6 +20,7 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `APP_KEY` | generated into the volume | Encrypts sessions. Set it yourself if the volume might not survive a redeploy. |
 | `DATABASE_URL` | `sqlite:storage/app/autobudget.sqlite` | A SQLite file, or `postgres://user:password@host/autobudget` for PostgreSQL. |
 | `TRUSTED_PROXIES` | empty | The reverse proxy's addresses or networks, so the app sees https. |
+| `AUTOBUDGET_MCP_URL` | empty | A second address that serves only the AI connection endpoints, for claude.ai while the app stays private. See [AI connections](ai.md). |
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
 | `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
 | `MAIL_MAILER` | `log` | `smtp` sends the optional payday email. `log` only writes it to the log. See below. |

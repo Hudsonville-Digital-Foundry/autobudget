@@ -1,6 +1,6 @@
 # The marketing and docs site, served as static files by a Cloudflare Worker.
 # Workers Builds runs `npm run build` and then `npx wrangler deploy` from this folder.
-name = "autobudget-www"
+name = "autobudget"
 account_id = "a4d0d1d78d27ace242a34b77894fce25"
 compatibility_date = "2026-12-01"
 

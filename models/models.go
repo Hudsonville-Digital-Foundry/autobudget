@@ -48,6 +48,10 @@ type Budget struct {
 	OwnerUserID *int64 `json:"owner_user_id"`
 	// Cushion is the extra kept in the account, in cents. Nil keeps one month of bills.
 	Cushion *int64 `json:"cushion"`
+	// CreditBand is the credit score band its borrowers picked, such as good, or nil.
+	CreditBand *string `json:"credit_band"`
+	// DebtExtra is what goes toward debts each month beyond their payments, in cents.
+	DebtExtra *int64 `json:"debt_extra"`
 	// RemindedOn is the last day its payday email went out.
 	RemindedOn *date.Date `json:"reminded_on"`
 	ArchivedAt *time.Time `json:"archived_at"`
@@ -68,17 +72,66 @@ type Deposit struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Card is a credit card a budget's account pays in full by autopay.
+// Card is a credit card a budget's account pays by autopay, usually in full. Amounts are in cents
+// and rates in thousandths of a percent.
 type Card struct {
 	ID       int64  `json:"id"`
 	BudgetID int64  `json:"budget_id"`
 	Name     string `json:"name"`
 	// CloseDay and DueDay are days of the month, 31 for the last day.
-	CloseDay   int        `json:"close_day"`
-	DueDay     int        `json:"due_day"`
-	ArchivedAt *time.Time `json:"archived_at"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	CloseDay    int     `json:"close_day"`
+	DueDay      int     `json:"due_day"`
+	Rewards     *string `json:"rewards"`
+	AnnualFee   *int64  `json:"annual_fee"`
+	CreditLimit *int64  `json:"credit_limit"`
+	Rate        *int64  `json:"rate"`
+	// PromoRate is an introductory rate that lasts until PromoEndsOn.
+	PromoRate   *int64     `json:"promo_rate"`
+	PromoEndsOn *date.Date `json:"promo_ends_on"`
+	// CarriesBalance means it isn't paid in full each month: Balance is carried and Payment goes
+	// toward it monthly. A linked bank account keeps the balance current.
+	CarriesBalance bool       `json:"carries_balance"`
+	Balance        *int64     `json:"balance"`
+	Payment        *int64     `json:"payment"`
+	BankAccountID  *int64     `json:"bank_account_id"`
+	ArchivedAt     *time.Time `json:"archived_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+// Loan is money a budget's account pays back monthly, such as a car loan or mortgage. Amounts are
+// in cents and the rate in thousandths of a percent.
+type Loan struct {
+	ID       int64   `json:"id"`
+	BudgetID int64   `json:"budget_id"`
+	Name     string  `json:"name"`
+	Kind     string  `json:"kind"`
+	Servicer *string `json:"servicer"`
+	Rate     int64   `json:"rate"`
+	// Balance is what's owed, unless a linked bank account says otherwise.
+	Balance    int64      `json:"balance"`
+	Payment    int64      `json:"payment"`
+	DueDay     *int       `json:"due_day"`
+	TermMonths *int       `json:"term_months"`
+	StartedOn  *date.Date `json:"started_on"`
+	MaturesOn  *date.Date `json:"matures_on"`
+	// SetAsideID is the bill that pays it, when there is one.
+	SetAsideID    *int64     `json:"set_aside_id"`
+	BankAccountID *int64     `json:"bank_account_id"`
+	Notes         *string    `json:"notes"`
+	ArchivedAt    *time.Time `json:"archived_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// RateBenchmark is the latest value of a public rate series, in thousandths of a percent.
+type RateBenchmark struct {
+	ID         int64     `json:"id"`
+	Series     string    `json:"series"`
+	Rate       int64     `json:"rate"`
+	ObservedOn date.Date `json:"observed_on"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // Member is a person whose paychecks feed the bills account. A member needn't sign in.

@@ -68,3 +68,20 @@ export function repeatLabel(every: number, unit: Unit): string {
 
     return `every ${every} ${unit}s`;
 }
+
+/** A rate in thousandths of a percent as a percent, such as 6.875%. */
+export function percent(rate: number): string {
+    const fixed = (rate / 1000).toFixed(3).replace(/0$/, '');
+
+    return `${fixed}%`;
+}
+
+/** A rate as the plain number a form field takes, such as 6.875. */
+export function rateField(rate: number | null | undefined): string {
+    return rate === null || rate === undefined ? '' : String(rate / 1000);
+}
+
+/** A field left blank as null, otherwise its trimmed text. */
+export function blankNull(value: string): string | null {
+    return value.trim() === '' ? null : value.trim();
+}

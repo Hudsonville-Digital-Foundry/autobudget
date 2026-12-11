@@ -51,11 +51,110 @@ export interface SetAside {
     notes: string | null;
 }
 
+/** Amounts are cents and rates thousandths of a percent (6875 is 6.875%). */
 export interface Card {
     id: number;
     name: string;
     close_day: number;
     due_day: number;
+    rewards?: string | null;
+    annual_fee?: number | null;
+    credit_limit?: number | null;
+    rate?: number | null;
+    promo_rate?: number | null;
+    promo_ends_on?: string | null;
+    carries_balance?: boolean;
+    balance?: number | null;
+    payment?: number | null;
+    bank_account_id?: number | null;
+}
+
+export type DebtKind = 'auto_new' | 'auto_used' | 'mortgage' | 'student' | 'personal' | 'other' | 'card';
+
+export interface Loan {
+    id: number;
+    name: string;
+    kind: DebtKind;
+    servicer: string | null;
+    rate: number;
+    balance: number;
+    payment: number;
+    due_day: number | null;
+    term_months: number | null;
+    started_on: string | null;
+    matures_on: string | null;
+    set_aside_id: number | null;
+    bank_account_id: number | null;
+    notes: string | null;
+}
+
+export interface Benchmark {
+    rate: number;
+    label: string;
+    source: string;
+    as_of: string;
+}
+
+export interface DebtState {
+    id: number;
+    kind: DebtKind;
+    name: string;
+    balance: number;
+    rate: number;
+    current_rate: number;
+    payment: number;
+    monthly_interest: number;
+    paid_off_on: string | null;
+    months_left: number;
+    interest_left: number;
+    never_paid_off: boolean;
+    benchmark: Benchmark | null;
+}
+
+export interface Payoff {
+    strategy: 'highest_rate' | 'smallest_balance' | 'payments_only';
+    months: number;
+    done_on: string | null;
+    interest: number;
+    order: { id: number; name: string; paid_off_on: string }[];
+    stuck: boolean;
+}
+
+export interface Insight {
+    kind: string;
+    debt_id: number;
+    debt_kind: DebtKind | '';
+    level: 'warning' | 'info';
+    title: string;
+    detail: string;
+    savings: number;
+    ask_at: string[] | null;
+    goal: { name: string; amount: number; due: string } | null;
+}
+
+export interface Debts {
+    loans: Loan[];
+    report: {
+        debts: DebtState[];
+        balance: number;
+        payments: number;
+        share_of_take_home: number | null;
+        extra: number;
+        payoffs: Payoff[];
+        insights: Insight[];
+    };
+    credit_band: string;
+    extra: number;
+    card_average: Benchmark;
+    notice: string;
+    bank_balances: Record<string, number>;
+}
+
+export interface BankAccountOption {
+    id: number;
+    name: string;
+    bank: string;
+    balance: number;
 }
 
 export interface CardState {

@@ -12,6 +12,7 @@ const navigation = [
     { href: '/', label: 'Home' },
     { href: '/set-asides', label: 'Bills and goals' },
     { href: '/forecast', label: 'Forecast' },
+    { href: '/debts', label: 'Debts' },
     { href: '/check-ins', label: 'History' },
     { href: '/settings', label: 'Settings' },
 ];

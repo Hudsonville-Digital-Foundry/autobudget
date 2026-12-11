@@ -23,6 +23,7 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `AUTOBUDGET_MCP_URL` | empty | A second address that serves only the AI connection endpoints, for claude.ai while the app stays private. See [AI connections](ai.md). |
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
 | `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
+| `AUTOBUDGET_RATE_BENCHMARKS` | `true` | Fetches public loan and card rates from FRED weekly. `false` uses the rates bundled with the release. See [Debts](debts.md). |
 | `MAIL_MAILER` | `log` | `smtp` sends the optional payday email. `log` only writes it to the log. See below. |
 | `SEED_DEMO_DATA` | `false` | Loads a sample household on first start (`demo@autobudget.test`, password `password`). |
 
@@ -48,6 +49,7 @@ Direct-deposit splits normally do the work, so the payday email is off unless a 
 
 | Variable | Example |
 | --- | --- |
+| `AUTOBUDGET_RATE_BENCHMARKS` | `true` | Fetches public loan and card rates from FRED weekly. `false` uses the rates bundled with the release. See [Debts](debts.md). |
 | `MAIL_MAILER` | `smtp` |
 | `MAIL_FROM_ADDRESS` | `budget@example.com` |
 | `MAIL_FROM_NAME` | `Autobudget` |

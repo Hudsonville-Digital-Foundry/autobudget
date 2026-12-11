@@ -2,8 +2,9 @@ import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import CardForm from '@/components/CardForm';
 import SetAsideFields from '@/components/SetAsideFields';
-import { Badge, Button, Dialog, Field, Input, PageHeader, Panel } from '@/components/ui';
+import { Badge, Button, Dialog, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { blankSetAside, setAsideDraft, setAsidePayload, type SetAsideDraft } from '@/lib/drafts';
 import { money, repeatLabel, shortDate } from '@/lib/format';
@@ -276,63 +277,5 @@ function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
             </ul>
             {editing && <CardForm key={editing.id} card={editing} onDone={() => setEditing(null)} />}
         </Panel>
-    );
-}
-
-function CardForm({ card, onDone }: { card: Card; onDone: () => void }) {
-    const [name, setName] = useState(card.name);
-    const [closeDay, setCloseDay] = useState(String(card.close_day));
-    const [dueDay, setDueDay] = useState(String(card.due_day));
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const options = { preserveScroll: true, onError: setErrors, onSuccess: onDone };
-    const payload = { name, close_day: Number(closeDay), due_day: Number(dueDay) };
-
-    return (
-        <form
-            className="mt-4 space-y-4 rounded-lg border p-4"
-            onSubmit={(event) => {
-                event.preventDefault();
-                if (card.id) router.put(`/cards/${card.id}`, payload, options);
-                else router.post('/cards', payload, options);
-            }}
-        >
-            <h3 className="text-sm font-semibold">{card.id ? `Edit ${card.name}` : 'Add a card'}</h3>
-            <div className="grid items-start gap-4 sm:grid-cols-3">
-                <Field label="Name" error={errors.name}>
-                    <Input value={name} placeholder="Visa" onChange={(e) => setName(e.target.value)} />
-                </Field>
-                <Field label="Statement closes on day" error={errors.close_day} hint="31 for the last day.">
-                    <Input
-                        type="number"
-                        min={1}
-                        max={31}
-                        value={closeDay}
-                        onChange={(e) => setCloseDay(e.target.value)}
-                    />
-                </Field>
-                <Field label="Autopay on day" error={errors.due_day}>
-                    <Input type="number" min={1} max={31} value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
-                </Field>
-            </div>
-            <div className="flex flex-wrap justify-between gap-2">
-                {card.id ? (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => router.delete(`/cards/${card.id}`, { preserveScroll: true, onSuccess: onDone })}
-                    >
-                        Remove
-                    </Button>
-                ) : (
-                    <span />
-                )}
-                <div className="flex gap-2">
-                    <Button type="button" variant="outline" onClick={onDone}>
-                        Cancel
-                    </Button>
-                    <Button type="submit">Save</Button>
-                </div>
-            </div>
-        </form>
     );
 }

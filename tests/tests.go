@@ -17,20 +17,21 @@ import (
 )
 
 var testEnv = map[string]string{
-	"APP_NAME":                "Autobudget",
-	"APP_ENV":                 "testing",
-	"APP_DEBUG":               "true",
-	"BCRYPT_ROUNDS":           "4",
-	"BROADCAST_CONNECTION":    "discard",
-	"CACHE_STORE":             "memory",
-	"FEATURE_STORE":           "memory",
-	"INERTIA_SSR":             "false",
-	"MAIL_MAILER":             "log",
-	"OTEL_SDK_DISABLED":       "true",
-	"QUEUE_CONNECTION":        "sync",
-	"SESSION_DRIVER":          "memory",
-	"WORKFLOW_STORE":          "memory",
-	"AUTOBUDGET_OPEN_SIGNUPS": "false",
+	"APP_NAME":                   "Autobudget",
+	"APP_ENV":                    "testing",
+	"APP_DEBUG":                  "true",
+	"BCRYPT_ROUNDS":              "4",
+	"BROADCAST_CONNECTION":       "discard",
+	"CACHE_STORE":                "memory",
+	"FEATURE_STORE":              "memory",
+	"INERTIA_SSR":                "false",
+	"MAIL_MAILER":                "log",
+	"OTEL_SDK_DISABLED":          "true",
+	"QUEUE_CONNECTION":           "sync",
+	"SESSION_DRIVER":             "memory",
+	"WORKFLOW_STORE":             "memory",
+	"AUTOBUDGET_OPEN_SIGNUPS":    "false",
+	"AUTOBUDGET_RATE_BENCHMARKS": "false",
 }
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {

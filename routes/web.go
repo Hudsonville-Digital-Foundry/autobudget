@@ -17,9 +17,12 @@ import (
 	"autobudget/handlers/checkins"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/cushion"
+	"autobudget/handlers/debts"
+	"autobudget/handlers/debtsettings"
 	"autobudget/handlers/emailsettings"
 	"autobudget/handlers/forecast"
 	"autobudget/handlers/home"
+	"autobudget/handlers/loans"
 	"autobudget/handlers/logins"
 	"autobudget/handlers/members"
 	"autobudget/handlers/sessions"
@@ -73,6 +76,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/cards", cards.Store)
 		route.Put("/cards/{card}", cards.Update)
 		route.Delete("/cards/{card}", cards.Destroy)
+
+		route.Get("/debts", debts.Index)
+		route.Post("/loans", loans.Store)
+		route.Put("/loans/{loan}", loans.Update)
+		route.Delete("/loans/{loan}", loans.Destroy)
+		route.Put("/debt-settings", debtsettings.Update)
 
 		route.Get("/settings", settings.Show)
 		route.Post("/settings/logins", logins.Store)

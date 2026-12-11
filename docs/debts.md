@@ -1,0 +1,40 @@
+# Debts
+
+The Debts page lists a budget's loans and the credit cards it pays, works out when each is paid off, and points out what's worth a look: a rate that's high next to what similar borrowers pay, a promo rate that ends soon, interest on a card balance, and the order to pay things off.
+
+Autobudget isn't a financial advisor. The comparisons use public averages and are rough. They aren't offers or advice, so check any change with your lender, a banker, or a financial professional before acting on it. The page and the AI tools both say so.
+
+## Loans
+
+A loan has a kind (a car bought new or used, a mortgage, a student loan, a personal loan, or other), a rate, the balance owed, and the monthly payment. The due day, term, start date, last payment date, and lender are optional.
+
+A loan's payment can be paid by a monthly bill, so the plan sets money aside for it like any other bill. Adding a loan can add that bill for you, and changing the loan's payment changes the bill too. Removing a loan (paid off or refinanced) leaves the bill until you remove it, since the last payment may still be due.
+
+## Cards
+
+Cards still work the way they did: bills charged to a card leave the account on its autopay. A card can also hold its rate, rewards, annual fee, credit limit, and an introductory rate with the day it ends. A card that isn't paid in full each month carries a balance: give its rate, the balance, and what goes toward it each month, and it joins the payoff plan.
+
+## Balances from the bank
+
+SimpleFIN reports a balance for each account the bank shares, cards and loans included when the bank offers them, but no rates, limits, or loan terms. Link a loan or card to its bank account to keep the balance current; type in the rest. Only the person who connected the bank can link its accounts.
+
+## Rates to compare with
+
+Pick a credit score band for the budget (excellent, 781 and up; good, 661 to 780; fair, 601 to 660; building, 600 or below). No score is stored. The band picks what a debt is compared with:
+
+| Debt | Compared with | Source |
+| --- | --- | --- |
+| Car loan | Average rate for the band, new or used | Experian, State of the Automotive Finance Market, bundled with each release |
+| Mortgage | 30-year or 15-year average, by term | Freddie Mac weekly survey, through FRED |
+| Personal loan | 24-month average at banks | Federal Reserve G.19, through FRED |
+| Credit card | Average for cards that charge interest, for context | Federal Reserve G.19, through FRED |
+
+Mortgage and personal loan averages describe borrowers with strong credit, so they're only used for the excellent and good bands, or when no band is given. Student loans aren't compared: federal loans have protections that a private refinance gives up.
+
+A rate counts as high when it's more than a margin over the comparison (1 point for a new car, 1.5 for a used car, 2 for a personal loan, half a point for a mortgage), the balance is at least $2,000, and there's at least a year left. The savings figure assumes the same remaining months at the compared rate; for a mortgage it takes off an estimated 3% in closing costs. Suggestions name kinds of places to ask, such as a local credit union, rather than specific companies.
+
+The server fetches the FRED series once a week from fred.stlouisfed.org, which needs no key. Set `AUTOBUDGET_RATE_BENCHMARKS=false` to keep the server from fetching; it then uses the values bundled with the release. `autobudget rates:refresh` fetches now.
+
+## Paying it all off
+
+The page compares three ways to pay off every debt with a monthly payment: highest rate first, smallest balance first, and only the regular payments. In the first two, when a debt is paid off its payment goes to the next one, along with any extra you set for the budget. Ordering uses each debt's regular rate, so a card on a promo rate still counts as costly. A promo that ends soon offers to add a goal set-aside for the balance, due the day the promo ends.

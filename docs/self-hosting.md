@@ -22,6 +22,7 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `TRUSTED_PROXIES` | empty | The reverse proxy's addresses or networks, so the app sees https. |
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
 | `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
+| `AUTOBUDGET_RATE_BENCHMARKS` | `true` | Fetches public loan and card rates from FRED weekly. `false` uses the rates bundled with the release. See [Debts](debts.md). |
 | `MAIL_MAILER` | `log` | `smtp` sends the optional payday email. `log` only writes it to the log. See below. |
 | `SEED_DEMO_DATA` | `false` | Loads a sample household on first start (`demo@autobudget.test`, password `password`). |
 
@@ -47,6 +48,7 @@ Direct-deposit splits normally do the work, so the payday email is off unless a 
 
 | Variable | Example |
 | --- | --- |
+| `AUTOBUDGET_RATE_BENCHMARKS` | `true` | Fetches public loan and card rates from FRED weekly. `false` uses the rates bundled with the release. See [Debts](debts.md). |
 | `MAIL_MAILER` | `smtp` |
 | `MAIL_FROM_ADDRESS` | `budget@example.com` |
 | `MAIL_FROM_NAME` | `Autobudget` |

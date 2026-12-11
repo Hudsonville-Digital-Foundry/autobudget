@@ -58,7 +58,7 @@ var budgetArgument = map[string]any{
 
 // All is every tool, in a stable order.
 func All() []Tool {
-	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), accountTools(), householdTools())
+	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), debtTools(), accountTools(), householdTools())
 	for i, tool := range all {
 		if !tool.Household {
 			properties, _ := tool.Schema["properties"].(map[string]any)
@@ -228,3 +228,39 @@ var (
 	money   = map[string]any{"type": "string", "description": "Dollars, such as 612.00."}
 	day     = map[string]any{"type": "string", "description": "A date, such as 2027-03-03."}
 )
+
+// optional is an argument that can be left out to keep a value, or sent as null to clear it.
+type optional[T any] struct {
+	Set   bool
+	Value *T
+}
+
+func (o *optional[T]) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	if string(data) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var v T
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+
+	return nil
+}
+
+// setOptional sets a field when its argument was sent, converting the value; null clears it.
+func setOptional[T, U any](o optional[T], field **U, convert func(T) U) {
+	if !o.Set {
+		return
+	}
+	if o.Value == nil {
+		*field = nil
+		return
+	}
+	v := convert(*o.Value)
+	*field = &v
+}
+
+func same[T any](v T) T { return v }

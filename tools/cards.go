@@ -3,20 +3,51 @@ package tools
 import (
 	"context"
 
+	"go.laravel.com/date"
+	"go.laravel.com/numeric"
+
 	"autobudget/actions"
 	"autobudget/models"
 )
 
 var cardProperties = map[string]any{
-	"name":      map[string]any{"type": "string", "description": "What the card is called, such as Visa."},
-	"close_day": map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "The day of the month the statement closes, 31 for the last day."},
-	"due_day":   map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "The day of the month the autopay takes the statement balance from the account."},
+	"name":            map[string]any{"type": "string", "description": "What the card is called, such as Visa."},
+	"close_day":       map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "The day of the month the statement closes, 31 for the last day."},
+	"due_day":         map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "The day of the month the autopay takes the statement balance from the account."},
+	"rewards":         map[string]any{"type": "string", "description": "What the card earns, such as 2% cash back. Empty clears it."},
+	"annual_fee":      nullableMoney("The yearly fee in dollars, or null for none."),
+	"credit_limit":    nullableMoney("The credit limit in dollars, or null."),
+	"rate":            nullablePercent("The card's purchase APR as a percent, such as 24.99, or null."),
+	"promo_rate":      nullablePercent("An introductory APR as a percent, such as 0, or null. Needs promo_ends_on."),
+	"promo_ends_on":   map[string]any{"type": []string{"string", "null"}, "description": "When the introductory rate ends, such as 2027-03-01, or null."},
+	"carries_balance": map[string]any{"type": "boolean", "description": "True when the card isn't paid in full each month. Then give rate, balance, and payment."},
+	"balance":         nullableMoney("The balance carried from month to month, in dollars. A linked bank account keeps it current instead."),
+	"payment":         nullableMoney("What is paid toward the carried balance each month, in dollars."),
+	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "One of the caller's own bank accounts from accounts_list that keeps the balance current, or null."},
+}
+
+func nullableMoney(description string) map[string]any {
+	return map[string]any{"type": []string{"string", "null"}, "description": description}
+}
+
+func nullablePercent(description string) map[string]any {
+	return map[string]any{"type": []string{"string", "number", "null"}, "description": description}
 }
 
 type cardInput struct {
-	Name     *string `json:"name"`
-	CloseDay *int    `json:"close_day"`
-	DueDay   *int    `json:"due_day"`
+	Name           *string                   `json:"name"`
+	CloseDay       *int                      `json:"close_day"`
+	DueDay         *int                      `json:"due_day"`
+	Rewards        *string                   `json:"rewards"`
+	AnnualFee      optional[numeric.Decimal] `json:"annual_fee"`
+	CreditLimit    optional[numeric.Decimal] `json:"credit_limit"`
+	Rate           optional[numeric.Decimal] `json:"rate"`
+	PromoRate      optional[numeric.Decimal] `json:"promo_rate"`
+	PromoEndsOn    optional[date.Date]       `json:"promo_ends_on"`
+	CarriesBalance *bool                     `json:"carries_balance"`
+	Balance        optional[numeric.Decimal] `json:"balance"`
+	Payment        optional[numeric.Decimal] `json:"payment"`
+	BankAccountID  optional[int64]           `json:"bank_account_id"`
 }
 
 func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
@@ -29,6 +60,20 @@ func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
 	if in.DueDay != nil {
 		d.DueDay = *in.DueDay
 	}
+	if in.Rewards != nil {
+		d.Rewards = in.Rewards
+	}
+	if in.CarriesBalance != nil {
+		d.CarriesBalance = *in.CarriesBalance
+	}
+	setOptional(in.AnnualFee, &d.AnnualFee, actions.Cents)
+	setOptional(in.CreditLimit, &d.CreditLimit, actions.Cents)
+	setOptional(in.Rate, &d.Rate, actions.Rate)
+	setOptional(in.PromoRate, &d.PromoRate, actions.Rate)
+	setOptional(in.PromoEndsOn, &d.PromoEndsOn, same[date.Date])
+	setOptional(in.Balance, &d.Balance, actions.Cents)
+	setOptional(in.Payment, &d.Payment, actions.Cents)
+	setOptional(in.BankAccountID, &d.BankAccountID, same[int64])
 
 	return d
 }
@@ -45,13 +90,15 @@ func cardTools() []Tool {
 		},
 		{
 			Name: "cards_create", Title: "Add a credit card",
-			Description: "Add a credit card the budget's account pays off by autopay. Then charge bills to it with setasides_update and card_id.",
-			Schema:      object(cardProperties, "name", "close_day", "due_day"), Effect: Write, Run: createCardTool,
+			Description: "Add a credit card the budget's account pays by autopay. Then charge bills to it with setasides_update and card_id. " +
+				"For a card that isn't paid in full each month, set carries_balance with its rate, balance, and monthly payment, and debts_report covers it.",
+			Schema: object(cardProperties, "name", "close_day", "due_day"), Effect: Write, Run: createCardTool,
 		},
 		{
 			Name: "cards_update", Title: "Change a credit card",
-			Description: "Rename a card or change its statement close or payment day. Send only the fields to change.",
-			Schema:      object(with(cardProperties, map[string]any{"card_id": id}), "card_id"), Effect: Write, Household: true, Run: updateCardTool,
+			Description: "Change a card: its name, statement close or payment day, rewards, fee, limit, rates, or the balance it carries. " +
+				"Send only the fields to change, and null to clear one.",
+			Schema: object(with(cardProperties, map[string]any{"card_id": id}), "card_id"), Effect: Write, Household: true, Run: updateCardTool,
 		},
 		{
 			Name: "cards_archive", Title: "Remove a credit card",
@@ -86,7 +133,28 @@ func listCardsTool(ctx context.Context, call Call) (any, error) {
 }
 
 func cardRow(c models.Card) map[string]any {
-	return map[string]any{"id": c.ID, "name": c.Name, "close_day": c.CloseDay, "due_day": c.DueDay}
+	return map[string]any{
+		"id": c.ID, "name": c.Name, "close_day": c.CloseDay, "due_day": c.DueDay, "rewards": c.Rewards,
+		"annual_fee": dollarsOf(c.AnnualFee), "credit_limit": dollarsOf(c.CreditLimit), "rate": percentOf(c.Rate),
+		"promo_rate": percentOf(c.PromoRate), "promo_ends_on": c.PromoEndsOn, "carries_balance": c.CarriesBalance,
+		"balance": dollarsOf(c.Balance), "payment": dollarsOf(c.Payment), "bank_account_id": c.BankAccountID,
+	}
+}
+
+func dollarsOf(cents *int64) any {
+	if cents == nil {
+		return nil
+	}
+
+	return dollars(*cents)
+}
+
+func percentOf(rate *int64) any {
+	if rate == nil {
+		return nil
+	}
+
+	return actions.Percent(*rate).String()
 }
 
 func createCardTool(ctx context.Context, call Call) (any, error) {
@@ -99,7 +167,7 @@ func createCardTool(ctx context.Context, call Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	card, err := actions.CreateCard(ctx, b, input.apply(actions.CardDetails{}))
+	card, err := actions.CreateCard(ctx, call.User, b, input.apply(actions.CardDetails{}))
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +188,7 @@ func updateCardTool(ctx context.Context, call Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	card, err = actions.UpdateCard(ctx, card, input.apply(actions.CardDetailsOf(card)))
+	card, err = actions.UpdateCard(ctx, call.User, card, input.apply(actions.CardDetailsOf(card)))
 	if err != nil {
 		return nil, err
 	}

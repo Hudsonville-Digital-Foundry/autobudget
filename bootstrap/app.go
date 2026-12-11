@@ -70,6 +70,12 @@ func Options() laravel.Options {
 			Jitter: 10 * time.Minute,
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.SyncDueBanks,
+		}, {
+			Name:   "rate-refresh",
+			Every:  6 * time.Hour,
+			Jitter: 30 * time.Minute,
+			When:   func(host laravel.Host) bool { return host.IsServer() },
+			Run:    commands.RefreshDueRates,
 		}},
 		// The first Autobudget's database, read once by import:old-app.
 		Configure: func(cfg *config.Config, env *config.Env) {

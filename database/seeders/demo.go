@@ -47,6 +47,9 @@ func demo(ctx context.Context) error {
 	if err := rewardsCard(ctx, user); err != nil {
 		return err
 	}
+	if err := debts(ctx, user, today); err != nil {
+		return err
+	}
 
 	return escrow(ctx, user, today)
 }
@@ -61,7 +64,8 @@ func rewardsCard(ctx context.Context, user *models.User) error {
 	if err != nil {
 		return err
 	}
-	card, err := actions.CreateCard(ctx, b, actions.CardDetails{Name: "Rewards Visa", CloseDay: 20, DueDay: 15})
+	rewards, rate := "2% cash back", int64(24_990)
+	card, err := actions.CreateCard(ctx, nil, b, actions.CardDetails{Name: "Rewards Visa", CloseDay: 20, DueDay: 15, Rewards: &rewards, Rate: &rate})
 	if err != nil {
 		return err
 	}
@@ -79,6 +83,41 @@ func rewardsCard(ctx context.Context, user *models.User) error {
 	}
 
 	return nil
+}
+
+// debts are a used car loan at a high rate, paid by a monthly bill, and a store card carrying a
+// balance whose 0% promo ends soon.
+func debts(ctx context.Context, user *models.User, today date.Date) error {
+	account, err := actions.CurrentBudget(ctx, user, 0)
+	if err != nil {
+		return err
+	}
+	if err := actions.UpdateDebtSettings(ctx, account, actions.DebtSettings{CreditBand: "good", Extra: 10000}); err != nil {
+		return err
+	}
+	b, err := actions.LoadBudget(ctx, account)
+	if err != nil {
+		return err
+	}
+	dueDay, term, servicer := 12, 60, "Lakeshore Auto Finance"
+	if _, err := actions.CreateLoan(ctx, nil, b, actions.LoanDetails{
+		Name: "Car loan", Kind: "auto_used", Servicer: &servicer, Rate: 13_900, Balance: 1_640_000, Payment: 42_500, DueDay: &dueDay, TermMonths: &term,
+	}, true); err != nil {
+		return err
+	}
+
+	b, err = actions.LoadBudget(ctx, account)
+	if err != nil {
+		return err
+	}
+	rate, promo, balance, payment := int64(29_990), int64(0), int64(180_000), int64(15_000)
+	ends := today.AddDays(75)
+	_, err = actions.CreateCard(ctx, nil, b, actions.CardDetails{
+		Name: "Store card", CloseDay: 5, DueDay: 1, Rate: &rate, PromoRate: &promo, PromoEndsOn: &ends,
+		CarriesBalance: true, Balance: &balance, Payment: &payment,
+	})
+
+	return err
 }
 
 // escrow is a second budget for the house: Sam's paycheck sends a fixed split to its own account.

@@ -32,6 +32,9 @@ func New() *MCP {
 
 func (*MCP) Register(app *laravel.Registrar) error {
 	app.Migrations(db.Migration{Name: "2026_12_10_000001_create_mcp_tables", Run: createMCPTables})
+	if err := registerPublicAddress(app); err != nil {
+		return err
+	}
 
 	// MCP clients authenticate with bearer tokens and PKCE, so these take no session or CSRF token.
 	app.Bare(func(route *routing.Router, _ *config.Config) {

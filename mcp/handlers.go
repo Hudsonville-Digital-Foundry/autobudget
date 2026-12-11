@@ -136,7 +136,7 @@ func authorizationServer(r *web.Request) *web.Response {
 
 	return web.JSON(map[string]any{
 		"issuer":                                base,
-		"authorization_endpoint":                base + "/oauth/authorize",
+		"authorization_endpoint":                authorizationBase(r) + "/oauth/authorize",
 		"token_endpoint":                        base + "/oauth/token",
 		"registration_endpoint":                 base + "/oauth/register",
 		"response_types_supported":              []string{"code"},
@@ -440,7 +440,7 @@ func connections(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.Render("Mcp/Connections", inertia.Props{"endpoint": resource(r), "connections": live})
+	return inertia.Render("Mcp/Connections", inertia.Props{"endpoint": resource(r), "public_endpoint": publicEndpoint(r), "connections": live})
 }
 
 type NewToken struct {

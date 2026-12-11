@@ -71,6 +71,10 @@ func Options() laravel.Options {
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.SyncDueBanks,
 		}},
+		// The first Autobudget's database, read once by import:old-app.
+		Configure: func(cfg *config.Config, env *config.Env) {
+			cfg.Database.Connections = map[string]config.Connection{"old-app": {URL: env.String("OLD_APP_DATABASE_URL", "")}}
+		},
 		Packages: []laravel.Package{trustedProxies{}, mcp.New(), mailers.Package{}},
 	}
 }

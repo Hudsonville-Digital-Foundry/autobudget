@@ -1,0 +1,29 @@
+---
+title: Introduction
+description: What Autobudget is, who it's for, and where to start.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Autobudget is a budgeting app that runs a household's bills account the way a mortgage servicer runs an escrow account. Every bill and goal the account pays for is a set-aside, the account keeps one cushion, and from each paycheck's schedule Autobudget works out the one amount to move on each payday.
+
+Each household runs its own copy, with a SQLite file by default or PostgreSQL. Autobudget is self-hosted and [open source](license/) under the AGPL-3.0.
+
+## What's in it
+
+- **Set-asides.** Bills and goals with an amount, a due date, and how often they repeat. A one-time goal is saved over the paydays before it.
+- **The steady transfer.** Each paycheck's share of the year's bills, split by take-home pay or assigned to one person.
+- **Catch-up.** A shortfall spread over the paydays before the bill that needs it, tapering back to the steady amount.
+- **Several budgets.** A bills account, a house escrow account, or one person's private budget, each with its own cushion and direct-deposit splits.
+- **Credit cards.** Bills charged to a card that the account pays off in full by autopay, timed to each statement.
+- **Bank sync.** Balances kept current through SimpleFIN Bridge, read only.
+- **Payday email.** Optional, and sent only when a payday needs something from you.
+- **AI.** An MCP server so Claude can check on the budget, run reports, and make changes with your go-ahead.
+
+## Where to start
+
+<CardGrid>
+    <LinkCard title="How it works" description="The math in plain words." href="how-it-works/" />
+    <LinkCard title="Self-hosting" description="Run it with Docker, and every setting." href="self-hosting/" />
+    <LinkCard title="AI connections" description="Connect Claude over MCP." href="ai/" />
+</CardGrid>

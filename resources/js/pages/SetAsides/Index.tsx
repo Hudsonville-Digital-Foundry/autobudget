@@ -59,16 +59,20 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                                         {money(setAside.amount)} {repeatLabel(setAside.every, setAside.unit)}
                                         {state?.next_due && `, next ${shortDate(state.next_due)}`}
                                     </span>
+                                    {(setAside.variable || setAside.card_id || setAside.member_id) && (
+                                        <span className="mt-1 flex flex-wrap gap-1">
+                                            {setAside.variable && <Badge>Varies</Badge>}
+                                            {setAside.card_id && (
+                                                <Badge variant="outline">
+                                                    {cards.find((c) => c.id === setAside.card_id)?.name}
+                                                </Badge>
+                                            )}
+                                            {setAside.member_id && (
+                                                <Badge variant="outline">{memberName(setAside.member_id)}</Badge>
+                                            )}
+                                        </span>
+                                    )}
                                 </span>
-                                {setAside.variable && <Badge>Varies</Badge>}
-                                {setAside.card_id && (
-                                    <Badge variant="outline">
-                                        {cards.find((c) => c.id === setAside.card_id)?.name}
-                                    </Badge>
-                                )}
-                                {setAside.member_id && (
-                                    <Badge variant="outline">{memberName(setAside.member_id)}</Badge>
-                                )}
                                 {setAside.unit === 'once' ? (
                                     <span className="w-32 text-right text-sm tabular-nums">
                                         {money(state?.should_have ?? 0)}

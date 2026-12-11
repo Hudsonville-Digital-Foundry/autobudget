@@ -16,6 +16,7 @@ on:
             - '!LICENSE'
             - '!.agents/**'
             - '!tests/**'
+            - '!site/**'
             - '!.github/**'
             - '.github/workflows/image.yml'
     workflow_dispatch:

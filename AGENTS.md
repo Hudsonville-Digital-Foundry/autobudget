@@ -58,4 +58,4 @@ This repository is Autobudget, a budgeting app that runs a household's bills acc
 - SQLite is the default database and PostgreSQL is supported. Tests run on both in CI: `DATABASE_URL=sqlite:storage/test.sqlite go test ./...` and `DATABASE_URL=postgres://... go test ./...`. Raw SQL must work on both.
 - Copy rules for anything a person reads: plain words (set-aside, cushion, catch-up, on track), no em dashes, no "not X, but Y" phrasing.
 
-Docs live in `docs/*.md`; start each with one `# Heading` and link between them as `other.md`. Autobudget is open source under the AGPL-3.0.
+Docs live in `docs/*.md`; start each with one `# Heading` and link between them as `other.md`. The landing page and docs site lives in `site/` (Astro with Starlight, served by the Cloudflare Worker in `site/wrangler.toml`); it renders `docs/*.md`, so add a new doc to the sidebar in `site/astro.config.mjs` too. Autobudget is open source under the AGPL-3.0.

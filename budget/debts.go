@@ -34,10 +34,14 @@ const (
 	DebtMortgage = "mortgage"
 	DebtStudent  = "student"
 	DebtPersonal = "personal"
-	DebtOther    = "other"
+	// DebtPayLater is a buy now, pay later plan, such as Affirm or Klarna.
+	DebtPayLater = "pay_later"
+	// DebtRetirement is a loan from a 401(k) or similar plan, usually repaid from each paycheck.
+	DebtRetirement = "retirement"
+	DebtOther      = "other"
 )
 
-var DebtKinds = []string{DebtAutoNew, DebtAutoUsed, DebtMortgage, DebtStudent, DebtPersonal, DebtOther}
+var DebtKinds = []string{DebtAutoNew, DebtAutoUsed, DebtMortgage, DebtStudent, DebtPersonal, DebtPayLater, DebtRetirement, DebtOther}
 
 // Debt is a loan, or a card's carried balance, and what is paid on it each month.
 type Debt struct {
@@ -53,6 +57,13 @@ type Debt struct {
 	PromoEnds *date.Date
 	// Benchmark is what borrowers like this one typically pay for this kind of debt, when known.
 	Benchmark *Benchmark
+	// EndsOn and PaymentsLeft come from a payment schedule, such as a pay-later plan's, when there
+	// is one; they stand in for working out the payoff from the rate.
+	EndsOn       *date.Date
+	PaymentsLeft int
+	// FromPaycheck is a payment taken out of pay before it's deposited, such as a 401(k) loan's,
+	// so it isn't part of take-home pay.
+	FromPaycheck bool
 }
 
 // Benchmark is a typical rate to compare a debt's rate with.
@@ -92,6 +103,9 @@ type DebtState struct {
 	// NeverPaidOff means the payment doesn't cover the interest.
 	NeverPaidOff bool       `json:"never_paid_off"`
 	Benchmark    *Benchmark `json:"benchmark"`
+	// PaymentsLeft is from a payment schedule, or 0 without one.
+	PaymentsLeft int  `json:"payments_left"`
+	FromPaycheck bool `json:"from_paycheck"`
 }
 
 // PayoffStep is when one debt is paid off in a payoff plan.
@@ -147,8 +161,8 @@ type SuggestedGoal struct {
 type DebtReport struct {
 	Debts   []DebtState `json:"debts"`
 	Balance Cents       `json:"balance"`
-	// Payments is what goes to debts each month, and ShareOfTakeHome that as a percent of
-	// take-home pay, or nil when take-home pay is unknown.
+	// Payments is what goes to debts each month, and ShareOfTakeHome the part of it paid from
+	// take-home pay as a percent of take-home pay, or nil when take-home pay is unknown.
 	Payments        Cents     `json:"payments"`
 	ShareOfTakeHome *int      `json:"share_of_take_home"`
 	Extra           Cents     `json:"extra"`
@@ -230,10 +244,11 @@ func (d Debt) rateIn(month date.Date) Rate {
 func Debts(in DebtInput) DebtReport {
 	report := DebtReport{Debts: []DebtState{}, Payoffs: []Payoff{}, Insights: []Insight{}, Extra: in.Extra}
 	paying := []Debt{}
+	var fromTakeHome Cents
 	for _, d := range in.Debts {
 		state := DebtState{
 			ID: d.ID, Kind: d.Kind, Name: d.Name, Balance: d.Balance, Rate: d.Rate, CurrentRate: d.rateIn(in.Today),
-			Payment: d.Payment, Benchmark: d.Benchmark,
+			Payment: d.Payment, Benchmark: d.Benchmark, PaymentsLeft: d.PaymentsLeft, FromPaycheck: d.FromPaycheck,
 		}
 		state.MonthlyInterest = MonthlyInterest(d.Balance, state.CurrentRate)
 		if d.Balance > 0 && d.Payment > 0 {
@@ -246,12 +261,19 @@ func Debts(in DebtInput) DebtReport {
 			}
 			paying = append(paying, d)
 		}
+		if d.EndsOn != nil {
+			ends := *d.EndsOn
+			state.PaidOffOn, state.MonthsLeft, state.NeverPaidOff = &ends, monthsUntil(in.Today, ends), false
+		}
 		report.Debts = append(report.Debts, state)
 		report.Balance += d.Balance
 		report.Payments += d.Payment
+		if !d.FromPaycheck {
+			fromTakeHome += d.Payment
+		}
 	}
-	if takeHome := MonthlyTakeHome(in.Members); takeHome > 0 && report.Payments > 0 {
-		share := int(math.Round(float64(report.Payments) * 100 / float64(takeHome)))
+	if takeHome := MonthlyTakeHome(in.Members); takeHome > 0 && fromTakeHome > 0 {
+		share := int(math.Round(float64(fromTakeHome) * 100 / float64(takeHome)))
 		report.ShareOfTakeHome = &share
 	}
 
@@ -264,6 +286,16 @@ func Debts(in DebtInput) DebtReport {
 	report.Insights = insights(in, report)
 
 	return report
+}
+
+// monthsUntil counts the months from today to a day, a part month counting as one.
+func monthsUntil(today, day date.Date) int {
+	months := 0
+	for today.AddMonths(months).Before(day) {
+		months++
+	}
+
+	return months
 }
 
 // payOff pays debts off month by month. Each debt gets its own payment; with a strategy other

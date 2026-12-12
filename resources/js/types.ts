@@ -48,6 +48,9 @@ export interface SetAside {
     variable: boolean;
     member_id: number | null;
     card_id: number | null;
+    /** The last payment date of a plan or loan that ends, and its last payment when that differs. */
+    ends_on: string | null;
+    final_amount: number | null;
     notes: string | null;
 }
 
@@ -69,7 +72,16 @@ export interface Card {
     bank_account_id?: number | null;
 }
 
-export type DebtKind = 'auto_new' | 'auto_used' | 'mortgage' | 'student' | 'personal' | 'other' | 'card';
+export type DebtKind =
+    | 'auto_new'
+    | 'auto_used'
+    | 'mortgage'
+    | 'student'
+    | 'personal'
+    | 'pay_later'
+    | 'retirement'
+    | 'other'
+    | 'card';
 
 export interface Loan {
     id: number;
@@ -84,6 +96,8 @@ export interface Loan {
     started_on: string | null;
     matures_on: string | null;
     set_aside_id: number | null;
+    /** The member whose paychecks it comes out of, such as a 401(k) loan. */
+    member_id: number | null;
     bank_account_id: number | null;
     notes: string | null;
 }
@@ -109,6 +123,8 @@ export interface DebtState {
     interest_left: number;
     never_paid_off: boolean;
     benchmark: Benchmark | null;
+    payments_left: number;
+    from_paycheck: boolean;
 }
 
 export interface Payoff {
@@ -211,6 +227,19 @@ export interface SetAsideState {
     per_paycheck: Record<string, number>;
     next_due: string | null;
     should_have: number;
+    last_due: string | null;
+    payments_left: number;
+    left: number;
+    ended: boolean;
+}
+
+/** A drop in the steady transfer the day after payment plans make their last payment. */
+export interface SteadyChange {
+    on: string;
+    ending: string[];
+    from: number;
+    to: number;
+    by_member: Record<string, number>;
 }
 
 export interface MonthTotal {
@@ -232,6 +261,7 @@ export interface Plan {
     steady_total: number;
     deposit_total: number;
     split_changes: SplitChange[];
+    steady_changes: SteadyChange[];
     paychecks: Paycheck[];
     timeline: TimelineEvent[];
     set_asides: SetAsideState[];

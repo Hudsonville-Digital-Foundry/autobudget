@@ -59,6 +59,7 @@ func Index(r *web.Request) *web.Response {
 		"debts":         debts,
 		"cards":         b.Cards,
 		"bills":         bills,
+		"members":       b.Members,
 		"bank_accounts": accounts,
 		"bands":         bands,
 		"today":         b.Today(r),

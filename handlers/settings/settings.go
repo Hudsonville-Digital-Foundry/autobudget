@@ -55,7 +55,7 @@ func Show(r *web.Request) *web.Response {
 		"members":         members,
 		"steady":          steady,
 		"cushion":         plan.Cushion,
-		"default_cushion": budget.DefaultCushion(b.Input(b.Today(r)).SetAsides),
+		"default_cushion": budget.DefaultCushion(b.Input(b.Today(r)).SetAsides, b.Today(r)),
 		"logins":          logins,
 		"sso":             sso(r, user),
 		"payday_emails":   user.PaydayEmails,

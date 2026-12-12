@@ -110,6 +110,60 @@ export default function SetAsideFields({
                     </Select>
                 </Field>
             )}
+            {!goal && members && draft.unit !== 'once' && (
+                <Field
+                    label="Ends"
+                    error={errors.ends_on ?? errors.payments_left}
+                    hint={
+                        draft.ends !== 'never'
+                            ? 'It stops counting after the last payment and leaves the list.'
+                            : undefined
+                    }
+                >
+                    <div className="flex items-center gap-2">
+                        <Select
+                            value={draft.ends ?? 'never'}
+                            onChange={(e) => set({ ends: e.target.value as SetAsideDraft['ends'] })}
+                            aria-label="When it ends"
+                        >
+                            <option value="never">Never</option>
+                            <option value="payments">After</option>
+                            <option value="date">On</option>
+                        </Select>
+                        {draft.ends === 'payments' && (
+                            <>
+                                <Input
+                                    type="number"
+                                    min={1}
+                                    value={draft.payments_left}
+                                    onChange={(e) => set({ payments_left: e.target.value })}
+                                    className="w-20"
+                                    aria-label="Payments left"
+                                />
+                                <span className="text-sm text-muted-foreground">more payments</span>
+                            </>
+                        )}
+                        {draft.ends === 'date' && (
+                            <Input
+                                type="date"
+                                value={draft.ends_on}
+                                onChange={(e) => set({ ends_on: e.target.value })}
+                                aria-label="Last payment"
+                            />
+                        )}
+                    </div>
+                </Field>
+            )}
+            {!goal && members && draft.unit !== 'once' && draft.ends !== 'never' && (
+                <Field label="Last payment (if different)" error={errors.final_amount}>
+                    <Input
+                        inputMode="decimal"
+                        value={draft.final_amount}
+                        onChange={(e) => set({ final_amount: e.target.value })}
+                        placeholder={draft.amount || '0.00'}
+                    />
+                </Field>
+            )}
             {!goal && (
                 <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2">
                     <Checkbox checked={draft.variable} onChange={(e) => set({ variable: e.target.checked })} />

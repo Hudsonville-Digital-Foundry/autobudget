@@ -18,5 +18,7 @@ func Show(r *web.Request) *web.Response {
 		"months":    plan.Months,
 		"cushion":   plan.Cushion,
 		"paychecks": plan.Paychecks,
+		"steady":    plan.SteadyTotal,
+		"changes":   plan.SteadyChanges,
 	})
 }

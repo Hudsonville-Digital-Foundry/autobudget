@@ -16,8 +16,8 @@ import (
 // withoutTools saying why it has none. A new route that has neither fails
 // TestEveryActionHasATool: write its tool in package tools and add it here.
 var toolsFor = map[string][]string{
-	"POST /set-asides":              {"setasides_create"},
-	"PUT /set-asides/{setAside}":    {"setasides_update"},
+	"POST /set-asides":              {"setasides_create", "setasides_from_schedule"},
+	"PUT /set-asides/{setAside}":    {"setasides_update", "setasides_from_schedule"},
 	"DELETE /set-asides/{setAside}": {"setasides_archive"},
 	"POST /set-aside-trials":        {"budget_try_change"},
 	"POST /check-ins":               {"checkins_record"},

@@ -116,6 +116,38 @@ func debts(ctx context.Context, user *models.User, today date.Date) error {
 		Name: "Store card", CloseDay: 5, DueDay: 1, Rate: &rate, PromoRate: &promo, PromoEndsOn: &ends,
 		CarriesBalance: true, Balance: &balance, Payment: &payment,
 	})
+	if err != nil {
+		return err
+	}
+
+	// A pay-later plan with a smaller last payment, and a 401(k) loan taken out of Sam's pay.
+	b, err = actions.LoadBudget(ctx, account)
+	if err != nil {
+		return err
+	}
+	plan := actions.SetAsideDetails{Name: "Couch (Affirm)", Kind: "bill", Every: 1, Unit: "month"}
+	first := today.AddDays(9)
+	payments := []actions.Payment{}
+	for i := range 4 {
+		payments = append(payments, actions.Payment{On: first.AddMonths(i), Amount: 20965})
+	}
+	payments = append(payments, actions.Payment{On: first.AddMonths(4), Amount: 8905})
+	if _, err := plan.FromSchedule(today, payments); err != nil {
+		return err
+	}
+	bill, err := actions.CreateSetAside(ctx, b, plan)
+	if err != nil {
+		return err
+	}
+	if _, _, err := actions.AddPayLaterLoan(ctx, nil, b, bill, "Affirm"); err != nil {
+		return err
+	}
+	if len(b.Members) > 0 {
+		lender := "Plan administrator"
+		_, err = actions.CreateLoan(ctx, nil, b, actions.LoanDetails{
+			Name: "401(k) loan", Kind: "retirement", Servicer: &lender, Rate: 8_500, Balance: 420_000, Payment: 9_500, MemberID: &b.Members[0].ID,
+		}, false)
+	}
 
 	return err
 }

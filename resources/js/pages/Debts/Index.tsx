@@ -19,12 +19,24 @@ import {
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { amountField, blankNull, money, monthName, percent, rateField, shortDate } from '@/lib/format';
-import type { BankAccountOption, Card, DebtKind, Debts, DebtState, Insight, Loan, Payoff, SetAside } from '@/types';
+import type {
+    BankAccountOption,
+    Card,
+    DebtKind,
+    Debts,
+    DebtState,
+    Insight,
+    Loan,
+    Member,
+    Payoff,
+    SetAside,
+} from '@/types';
 
 interface Props {
     debts: Debts;
     cards: Card[];
     bills: SetAside[];
+    members: Member[];
     bank_accounts: BankAccountOption[];
     bands: { value: string; label: string }[];
     today: string;
@@ -36,6 +48,8 @@ export const kindLabels: Record<DebtKind, string> = {
     mortgage: 'Mortgage',
     student: 'Student loan',
     personal: 'Personal loan',
+    pay_later: 'Buy now, pay later',
+    retirement: '401(k) loan',
     other: 'Other loan',
     card: 'Credit card',
 };
@@ -48,7 +62,7 @@ const strategyLabels: Record<Payoff['strategy'], string> = {
 
 const monthOf = (day: string) => monthName(day.slice(0, 7));
 
-export default function DebtsPage({ debts, cards, bills, bank_accounts, bands, today }: Props) {
+export default function DebtsPage({ debts, cards, bills, members, bank_accounts, bands, today }: Props) {
     const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
     const [editingCard, setEditingCard] = useState<Card | null>(null);
     const report = debts.report;
@@ -83,7 +97,8 @@ export default function DebtsPage({ debts, cards, bills, bank_accounts, bands, t
                 <Panel title="Loans" description="What this account pays back each month.">
                     {debts.loans.length === 0 ? (
                         <p className="py-2 text-sm text-muted-foreground">
-                            Add a car loan, mortgage, or student loan to see how it compares and when it's paid off.
+                            Add a car loan, mortgage, pay-later plan, or 401(k) loan to see how it compares and when
+                            it's paid off.
                         </p>
                     ) : (
                         <ul className="divide-y">
@@ -91,7 +106,14 @@ export default function DebtsPage({ debts, cards, bills, bank_accounts, bands, t
                                 <DebtRow
                                     key={loan.id}
                                     title={loan.name}
-                                    subtitle={[kindLabels[loan.kind], loan.servicer].filter(Boolean).join(', ')}
+                                    subtitle={[
+                                        kindLabels[loan.kind],
+                                        loan.servicer,
+                                        loan.member_id &&
+                                            `from ${members.find((m) => m.id === loan.member_id)?.name ?? 'a'}'s paycheck`,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(', ')}
                                     state={stateOf('loan', loan.id)}
                                     onEdit={() => setEditingLoan(loan)}
                                 />
@@ -167,6 +189,7 @@ export default function DebtsPage({ debts, cards, bills, bank_accounts, bands, t
                 <LoanDialog
                     loan={editingLoan}
                     bills={bills}
+                    members={members}
                     bankAccounts={bank_accounts}
                     today={today}
                     onClose={() => setEditingLoan(null)}
@@ -199,9 +222,11 @@ function DebtRow({
                     <span className="block text-xs text-muted-foreground">
                         {state.never_paid_off
                             ? 'The payment doesn’t cover the interest'
-                            : state.paid_off_on
-                              ? `${money(state.payment, true)} a month, paid off ${monthOf(state.paid_off_on)}`
-                              : `${money(state.payment, true)} a month`}
+                            : state.payments_left > 0 && state.paid_off_on
+                              ? `${state.payments_left} ${state.payments_left === 1 ? 'payment' : 'payments'} left, paid off ${shortDate(state.paid_off_on)}`
+                              : state.paid_off_on
+                                ? `${money(state.payment, true)} a month, paid off ${monthOf(state.paid_off_on)}`
+                                : `${money(state.payment, true)} a month`}
                     </span>
                 </span>
             )}
@@ -376,6 +401,7 @@ function blankLoan(): Loan {
         started_on: null,
         matures_on: null,
         set_aside_id: null,
+        member_id: null,
         bank_account_id: null,
         notes: null,
     };
@@ -384,12 +410,14 @@ function blankLoan(): Loan {
 function LoanDialog({
     loan,
     bills,
+    members,
     bankAccounts,
     today,
     onClose,
 }: {
     loan: Loan;
     bills: SetAside[];
+    members: Member[];
     bankAccounts: BankAccountOption[];
     today: string;
     onClose: () => void;
@@ -406,6 +434,7 @@ function LoanDialog({
         started_on: loan.started_on ?? '',
         matures_on: loan.matures_on ?? '',
         bill: loan.set_aside_id ? String(loan.set_aside_id) : loan.id ? '' : 'new',
+        member_id: loan.member_id ? String(loan.member_id) : '',
         bank_account_id: loan.bank_account_id ? String(loan.bank_account_id) : '',
         notes: loan.notes ?? '',
     });
@@ -414,6 +443,9 @@ function LoanDialog({
     const [confirming, setConfirming] = useState(false);
     const set = (field: keyof typeof draft) => (value: string) => setDraft({ ...draft, [field]: value });
     const linkedElsewhere = loan.bank_account_id && !bankAccounts.some((a) => a.id === loan.bank_account_id);
+    const fromPaycheck = draft.member_id !== '';
+    const scheduled =
+        draft.kind === 'pay_later' && bills.some((bill) => String(bill.id) === draft.bill && bill.ends_on !== null);
 
     const options = {
         preserveScroll: true,
@@ -434,8 +466,9 @@ function LoanDialog({
             term_months: draft.term_months ? Number(draft.term_months) : null,
             started_on: blankNull(draft.started_on),
             matures_on: blankNull(draft.matures_on),
-            set_aside_id: draft.bill && draft.bill !== 'new' ? Number(draft.bill) : null,
-            add_bill: draft.bill === 'new',
+            set_aside_id: !fromPaycheck && draft.bill && draft.bill !== 'new' ? Number(draft.bill) : null,
+            add_bill: !fromPaycheck && draft.bill === 'new',
+            member_id: fromPaycheck ? Number(draft.member_id) : null,
             bank_account_id: linkedElsewhere
                 ? loan.bank_account_id
                 : draft.bank_account_id
@@ -515,7 +548,13 @@ function LoanDialog({
                     <Field
                         label="Balance owed"
                         error={errors.balance}
-                        hint={draft.bank_account_id ? 'The bank keeps it current.' : undefined}
+                        hint={
+                            draft.bank_account_id
+                                ? 'The bank keeps it current.'
+                                : scheduled
+                                  ? "Worked out from the bill's payments left."
+                                  : undefined
+                        }
                     >
                         <Input
                             inputMode="decimal"
@@ -524,7 +563,10 @@ function LoanDialog({
                             onChange={(e) => set('balance')(e.target.value)}
                         />
                     </Field>
-                    <Field label="Monthly payment" error={errors.payment}>
+                    <Field
+                        label={fromPaycheck ? 'Taken out of each paycheck' : 'Monthly payment'}
+                        error={errors.payment}
+                    >
                         <Input
                             inputMode="decimal"
                             value={draft.payment}
@@ -568,21 +610,43 @@ function LoanDialog({
                     </Field>
                 </div>
                 <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <Field
-                        label="Bill that pays it"
-                        error={errors.set_aside_id}
-                        hint="A monthly bill sets money aside for the payment. Changing the payment here changes it there."
-                    >
-                        <Select value={draft.bill} onChange={(e) => set('bill')(e.target.value)}>
-                            <option value="">None</option>
-                            {!loan.id && <option value="new">Add a monthly bill for it</option>}
-                            {bills.map((bill) => (
-                                <option key={bill.id} value={bill.id}>
-                                    {bill.name} ({money(bill.amount)})
-                                </option>
-                            ))}
-                        </Select>
-                    </Field>
+                    {members.length > 0 && (
+                        <Field
+                            label="Paid from"
+                            error={errors.member_id}
+                            hint={
+                                fromPaycheck
+                                    ? 'It comes out before the paycheck lands, so no bill sets money aside for it.'
+                                    : undefined
+                            }
+                        >
+                            <Select value={draft.member_id} onChange={(e) => set('member_id')(e.target.value)}>
+                                <option value="">This account</option>
+                                {members.map((member) => (
+                                    <option key={member.id} value={member.id}>
+                                        {member.name}'s paycheck, before it's deposited
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    )}
+                    {!fromPaycheck && (
+                        <Field
+                            label="Bill that pays it"
+                            error={errors.set_aside_id}
+                            hint="A monthly bill sets money aside for the payment and stops after the last payment. Changing the payment here changes it there."
+                        >
+                            <Select value={draft.bill} onChange={(e) => set('bill')(e.target.value)}>
+                                <option value="">None</option>
+                                {!loan.id && <option value="new">Add a monthly bill for it</option>}
+                                {bills.map((bill) => (
+                                    <option key={bill.id} value={bill.id}>
+                                        {bill.name} ({money(bill.amount)})
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    )}
                     {bankAccounts.length > 0 && !linkedElsewhere && (
                         <Field label="Balance from the bank" error={errors.bank_account_id}>
                             <Select

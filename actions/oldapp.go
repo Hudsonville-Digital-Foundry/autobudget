@@ -383,7 +383,7 @@ func importOldCushion(ctx context.Context, b Budget, old OldApp, today date.Date
 				}
 			}
 		}
-		cushion = int64(math.Round(float64(budget.DefaultCushion(setAsides)) * old.Cushion.Value))
+		cushion = int64(math.Round(float64(budget.DefaultCushion(setAsides, today)) * old.Cushion.Value))
 	}
 	report.Lines = append(report.Lines, "Cushion: "+mails.Money(cushion))
 	if !write {

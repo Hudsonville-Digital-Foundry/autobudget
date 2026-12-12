@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui';
 import { money, shortDate, weekday } from '@/lib/format';
-import type { Plan, Status, Transfer } from '@/types';
+import type { Plan, Status, SteadyChange, Transfer } from '@/types';
 
 export function StatusBadge({ status, plan }: { status: Status; plan: Pick<Plan, 'short_by' | 'ahead_by'> }) {
     if (status === 'short') return <Badge variant="warning">Catching up {money(plan.short_by, true)}</Badge>;
@@ -45,6 +45,9 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
                         ))}
                 </ul>
             )}
+            {plan.steady_changes?.[0] && (
+                <p className="text-sm text-muted-foreground">{steadyChangeNote(plan.steady_changes[0])}</p>
+            )}
             {plan.now_needed > 0 && (
                 <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
                     A bill comes due before the next payday. Move {money(plan.now_needed)} now if you can.
@@ -52,6 +55,27 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
             )}
         </div>
     );
+}
+
+/** The next payment plan to finish, and what the steady transfer drops to after it. */
+export function steadyChangeNote(change: SteadyChange): string {
+    const names = listNames(change.ending);
+    const verb = change.ending.length > 1 ? 'are' : 'is';
+
+    return `${names} ${verb} paid off on ${shortDate(dayBefore(change.on))}. The steady transfer drops to ${money(change.to)} after that.`;
+}
+
+function listNames(names: string[]): string {
+    if (names.length <= 2) return names.join(' and ');
+
+    return `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+}
+
+function dayBefore(day: string): string {
+    const d = new Date(`${day}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+
+    return d.toISOString().slice(0, 10);
 }
 
 /** What lands each payday before catch-up: the direct-deposit split, or the steady transfer. */

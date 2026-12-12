@@ -22,6 +22,11 @@ export interface SetAsideDraft {
     variable: boolean;
     member_id: string;
     card_id: string;
+    /** never, after a number of payments, or on a date: for a payment plan or loan that ends. */
+    ends: 'never' | 'payments' | 'date';
+    payments_left: string;
+    ends_on: string;
+    final_amount: string;
     notes: string;
 }
 
@@ -66,6 +71,10 @@ export function blankSetAside(today: string, kind: 'bill' | 'goal' = 'bill'): Se
         variable: false,
         member_id: '',
         card_id: '',
+        ends: 'never',
+        payments_left: '',
+        ends_on: '',
+        final_amount: '',
         notes: '',
     };
 }
@@ -81,6 +90,10 @@ export function setAsideDraft(setAside: SetAside): SetAsideDraft {
         variable: setAside.variable,
         member_id: setAside.member_id ? String(setAside.member_id) : '',
         card_id: setAside.card_id ? String(setAside.card_id) : '',
+        ends: setAside.ends_on ? 'date' : 'never',
+        payments_left: '',
+        ends_on: setAside.ends_on ?? '',
+        final_amount: setAside.final_amount ? amountField(setAside.final_amount) : '',
         notes: setAside.notes ?? '',
     };
 }
@@ -96,7 +109,18 @@ export function setAsidePayload(draft: SetAsideDraft) {
         variable: draft.variable,
         member_id: draft.member_id ? Number(draft.member_id) : null,
         card_id: draft.card_id ? Number(draft.card_id) : null,
+        ...endsPayload(draft),
         notes: blankToNull(draft.notes),
+    };
+}
+
+function endsPayload(draft: SetAsideDraft) {
+    const ends = draft.unit === 'once' ? 'never' : (draft.ends ?? 'never');
+
+    return {
+        ends_on: ends === 'date' ? blankToNull(draft.ends_on) : null,
+        payments_left: ends === 'payments' && draft.payments_left.trim() !== '' ? Number(draft.payments_left) : null,
+        final_amount: ends === 'never' ? null : blankToNull(draft.final_amount),
     };
 }
 

@@ -16,6 +16,7 @@ import (
 
 // Form is a budget as someone fills it in. A deposit's amount is the paycheck's fixed
 // direct-deposit split into this account in dollars, left empty when they move money by hand.
+// Fixed is a set amount the paycheck puts toward the shared bills, left empty to split by take-home.
 type Form struct {
 	Name     string        `json:"name"`
 	Private  bool          `json:"private"`
@@ -25,6 +26,7 @@ type Form struct {
 type DepositForm struct {
 	MemberID int64            `json:"member_id"`
 	Amount   *numeric.Decimal `json:"amount"`
+	Fixed    *numeric.Decimal `json:"fixed"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -41,6 +43,10 @@ func (f Form) Details() actions.BudgetDetails {
 		if deposit.Amount != nil {
 			cents := actions.Cents(*deposit.Amount)
 			details.Amount = &cents
+		}
+		if deposit.Fixed != nil {
+			cents := actions.Cents(*deposit.Fixed)
+			details.Fixed = &cents
 		}
 		d.Deposits = append(d.Deposits, details)
 	}

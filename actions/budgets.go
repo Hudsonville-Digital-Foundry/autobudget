@@ -25,6 +25,9 @@ type BudgetDetails struct {
 type DepositDetails struct {
 	MemberID int64
 	Amount   *int64
+	// Fixed is a set amount the paycheck puts toward the shared set-asides, or nil to split them
+	// by take-home.
+	Fixed *int64
 }
 
 // Check finds a problem the form rules can't: no paychecks, or one from another household.
@@ -44,6 +47,9 @@ func (d BudgetDetails) Check(members []models.Member) error {
 		if deposit.Amount != nil && *deposit.Amount < 0 {
 			return &Problem{"deposits", "A deposit split can't be negative."}
 		}
+		if deposit.Fixed != nil && *deposit.Fixed < 0 {
+			return &Problem{"deposits", "A fixed amount can't be negative."}
+		}
 	}
 
 	return nil
@@ -56,6 +62,9 @@ func DetailsOfBudget(b Budget) BudgetDetails {
 		deposit := DepositDetails{MemberID: member.ID}
 		if amount, ok := b.Deposits[member.ID]; ok {
 			deposit.Amount = &amount
+		}
+		if fixed, ok := b.Fixed[member.ID]; ok {
+			deposit.Fixed = &fixed
 		}
 		d.Deposits = append(d.Deposits, deposit)
 	}
@@ -185,7 +194,11 @@ func saveDeposits(ctx context.Context, budgetID int64, deposits []DepositDetails
 		if amount != nil && *amount == 0 {
 			amount = nil
 		}
-		row := db.Values{"budget_id": budgetID, "member_id": deposit.MemberID, "amount": amount, "created_at": now, "updated_at": now}
+		fixed := deposit.Fixed
+		if fixed != nil && *fixed == 0 {
+			fixed = nil
+		}
+		row := db.Values{"budget_id": budgetID, "member_id": deposit.MemberID, "amount": amount, "fixed": fixed, "created_at": now, "updated_at": now}
 		if err := db.Table("deposits").Insert(ctx, row); err != nil {
 			return err
 		}

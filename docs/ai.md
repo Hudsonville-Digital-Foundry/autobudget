@@ -31,17 +31,18 @@ For a tighter fence, let only [Anthropic's outbound IP addresses](https://platfo
 | `budget_forecast` | Month-by-month projected balances and every planned paycheck for the next year. |
 | `budget_history` | Past check-ins with the status and transfer at the time. |
 | `budget_try_change` | How the transfers would change if a set-aside were added, changed, or removed, without saving. |
-| `checkins_record` | Records a budget's account balance. |
+| `checkins_record` | Records a budget's account balance, and optionally what paychecks that vary came to. |
 | `setasides_list`, `setasides_create`, `setasides_update`, `setasides_archive` | Bills and goals, including the end of a payment plan (`ends_on` or `payments_left`, and `final_amount`). |
 | `setasides_from_schedule` | Turns a payment plan's schedule, typed in or read from a screenshot, into a bill that ends. Previews first; saves with `save`, and lists it under debts with `add_to_debts`. |
-| `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
+| `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules, including whether pay varies and how its deposits read at the bank. |
+| `members_pay_history` | What a paycheck that varies has come to: each check, the range, and a safe take-home. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
 | `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays by autopay, with rates, rewards, and any balance carried. Charge a bill to one with `setasides_update` and `card_id`. |
 | `loans_list`, `loans_create`, `loans_update`, `loans_archive` | Loans a budget pays, pay-later plans, and loans taken from a paycheck such as a 401(k) loan, debt management plans, with payoff dates and interest left. See [Debts](debts.md). |
 | `debts_report`, `debts_update_settings` | Insights on loans and cards that carry a balance, payoff orders, and the budget's credit band and extra toward debts. |
 | `accounts_list`, `accounts_list_transactions` | Your own bank accounts and recent transactions from bank sync, with search. |
 | `accounts_link`, `accounts_sync` | Make a bank account check in a budget after each sync, or sync now. |
-| `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, and their direct-deposit splits. |
+| `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, their direct-deposit splits, and any fixed bills amounts. |
 
 Amounts go in and come out as dollars, such as `"612.00"`.
 

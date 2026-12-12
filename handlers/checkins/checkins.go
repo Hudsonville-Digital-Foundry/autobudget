@@ -20,12 +20,20 @@ type Form struct {
 	Balance numeric.Decimal `json:"balance"`
 	On      *date.Date      `json:"on"`
 	Note    *string         `json:"note"`
+	// Pay is what paychecks that vary came to, at their latest payday on or before the check-in.
+	Pay []PayForm `json:"pay"`
+}
+
+type PayForm struct {
+	MemberID int64           `json:"member_id"`
+	Amount   numeric.Decimal `json:"amount"`
 }
 
 func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Balance, rule.Required, rule.DecimalBetween(0, 2), rule.Min(-100_000_000), rule.Max(100_000_000)),
 		rule.Field(&f.Note, rule.Max(1000)),
+		rule.Field(&f.Pay, rule.Max(12)),
 	)
 }
 
@@ -41,7 +49,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("CheckIns/Index", inertia.Props{"check_ins": checkIns, "today": b.Today(r)})
+	return inertia.Render("CheckIns/Index", inertia.Props{"check_ins": checkIns, "today": b.Today(r), "members": b.Members})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -63,6 +71,11 @@ func Store(r *web.Request) *web.Response {
 	var on date.Date
 	if form.On != nil {
 		on = *form.On
+	}
+	for _, pay := range form.Pay {
+		if err := actions.RecordPay(r, b, &user.ID, on, pay.MemberID, actions.Cents(pay.Amount)); err != nil {
+			return problems.Response(err)
+		}
 	}
 	if _, _, err := actions.RecordCheckIn(r, b, &user.ID, actions.Cents(form.Balance), on, form.Note); err != nil {
 		return problems.Response(err)

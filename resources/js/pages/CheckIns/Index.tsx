@@ -3,9 +3,17 @@ import { StatusBadge } from '@/components/PlanSummary';
 import { Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { money, shortDate } from '@/lib/format';
-import type { CheckIn } from '@/types';
+import type { CheckIn, Member } from '@/types';
 
-export default function CheckIns({ check_ins, today }: { check_ins: CheckIn[]; today: string }) {
+export default function CheckIns({
+    check_ins,
+    today,
+    members,
+}: {
+    check_ins: CheckIn[];
+    today: string;
+    members: Member[];
+}) {
     return (
         <AppLayout title="History">
             <PageHeader
@@ -13,7 +21,7 @@ export default function CheckIns({ check_ins, today }: { check_ins: CheckIn[]; t
                 description="Every balance entered or synced from the bank, and how the plan stood then."
             />
             <Panel title="Enter a balance" className="mb-6">
-                <CheckInForm today={today} />
+                <CheckInForm today={today} members={members} />
             </Panel>
             <Panel>
                 <Table

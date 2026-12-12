@@ -7,12 +7,14 @@ import { Button, buttonVariants, Cell, Checkbox, Field, Input, PageHeader, Panel
 import AppLayout from '@/layouts/AppLayout';
 import { blankMember, memberDraft, memberPayload, type MemberDraft } from '@/lib/drafts';
 import { amountField, frequencyLabels, money, shortDate } from '@/lib/format';
-import type { AuthUser, Budget, Member } from '@/types';
+import type { AuthUser, Budget, Member, PayRange } from '@/types';
 
 interface Deposit {
     member_id: number;
     /** The direct-deposit split in cents, or null when the transfer is made by hand. */
     amount: number | null;
+    /** A set amount toward the shared bills in cents, or null to split by take-home. */
+    fixed: number | null;
 }
 
 interface Props {
@@ -23,6 +25,11 @@ interface Props {
     steady: Record<string, number>;
     cushion: number;
     default_cushion: number;
+    /** A cushion to suggest because someone's pay varies, or 0. */
+    cushion_hint: number;
+    /** How each paycheck that varies has run, by member ID. */
+    pay_ranges: Record<string, PayRange>;
+    user_id: number;
     logins: AuthUser[];
     sso: { name: string; linked: boolean } | null;
     payday_emails: boolean;
@@ -38,6 +45,9 @@ export default function Household({
     steady,
     cushion,
     default_cushion,
+    cushion_hint,
+    pay_ranges,
+    user_id,
     logins,
     sso,
     payday_emails,
@@ -118,6 +128,7 @@ export default function Household({
                     cushion={cushion}
                     automatic={budget.cushion === null}
                     defaultCushion={default_cushion}
+                    hint={cushion_hint}
                 />
 
                 <Panel
@@ -145,7 +156,11 @@ export default function Household({
                                             ? `Paid on day ${member.first_day} and ${member.second_day === 31 ? 'the last day' : `day ${member.second_day}`}`
                                             : `${frequencyLabels[member.frequency]}, next ${shortDate(member.next_payday)}`}
                                         {member.take_home ? `, takes home ${money(member.take_home)}` : ''}
+                                        {member.variable_pay ? ', varies' : ''}
                                     </p>
+                                    {member.variable_pay && (
+                                        <PayRangeNote member={member} range={pay_ranges[member.id]} />
+                                    )}
                                 </div>
                                 <span className="text-sm tabular-nums">
                                     {funding.has(member.id)
@@ -163,7 +178,15 @@ export default function Household({
                         ))}
                     </ul>
                     {editing && (
-                        <MemberForm editing={editing} canRemove={members.length > 1} onDone={() => setEditing(null)} />
+                        <MemberForm
+                            editing={editing}
+                            canRemove={members.length > 1}
+                            matchedByOther={
+                                Boolean(editing.draft.pay_match) &&
+                                members.find((m) => m.id === editing.id)?.pay_match_user_id !== user_id
+                            }
+                            onDone={() => setEditing(null)}
+                        />
                     )}
                 </Panel>
 
@@ -276,7 +299,10 @@ function BudgetForm({
         Object.fromEntries(
             members.map((member) => {
                 const deposit = initial.deposits.find((d) => d.member_id === member.id);
-                return [member.id, { on: Boolean(deposit), amount: amountField(deposit?.amount) }];
+                return [
+                    member.id,
+                    { on: Boolean(deposit), amount: amountField(deposit?.amount), fixed: amountField(deposit?.fixed) },
+                ];
             }),
         ),
     );
@@ -297,7 +323,11 @@ function BudgetForm({
         private: hidden,
         deposits: members
             .filter((member) => rows[member.id]?.on)
-            .map((member) => ({ member_id: member.id, amount: rows[member.id].amount.trim() || null })),
+            .map((member) => ({
+                member_id: member.id,
+                amount: rows[member.id].amount.trim() || null,
+                fixed: rows[member.id].fixed.trim() || null,
+            })),
     };
 
     return (
@@ -350,10 +380,31 @@ function BudgetForm({
                                     />
                                 </label>
                             )}
+                            {row.on && members.length > 1 && (
+                                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    Fixed bills amount
+                                    <Input
+                                        inputMode="decimal"
+                                        className="w-28"
+                                        placeholder="By pay"
+                                        aria-label={`${member.name}'s fixed bills amount`}
+                                        value={row.fixed}
+                                        onChange={(e) =>
+                                            setRows({ ...rows, [member.id]: { ...row, fixed: e.target.value } })
+                                        }
+                                    />
+                                </label>
+                            )}
                         </div>
                     );
                 })}
                 {errors.deposits && <p className="text-sm text-destructive">{errors.deposits}</p>}
+                {members.length > 1 && (
+                    <p className="text-xs text-muted-foreground">
+                        A fixed bills amount is what that paycheck puts toward the shared bills every payday, whatever
+                        it comes to. The other paychecks cover the rest. Handy when someone's pay varies.
+                    </p>
+                )}
             </fieldset>
             <div className="flex flex-wrap justify-between gap-2">
                 {id && canArchive ? (
@@ -382,10 +433,12 @@ function BudgetForm({
 function MemberForm({
     editing,
     canRemove,
+    matchedByOther,
     onDone,
 }: {
     editing: { id: number; draft: MemberDraft };
     canRemove: boolean;
+    matchedByOther: boolean;
     onDone: () => void;
 }) {
     const [draft, setDraft] = useState(editing.draft);
@@ -402,6 +455,32 @@ function MemberForm({
                 {editing.id ? `Edit ${editing.draft.name}'s paycheck` : 'Add a paycheck'}
             </h3>
             <PayScheduleFields draft={draft} onChange={setDraft} errors={errors} />
+            <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                    checked={draft.variable_pay ?? false}
+                    onChange={(e) => setDraft({ ...draft, variable_pay: e.target.checked })}
+                />
+                Pay varies from check to check, such as hourly pay
+            </label>
+            {draft.variable_pay && (
+                <div className="max-w-md">
+                    <Field
+                        label="Shows on the bank statement as (optional)"
+                        error={errors.pay_match}
+                        hint={
+                            matchedByOther
+                                ? 'Matched in another login’s bank sync. Change it to look in yours.'
+                                : 'Such as the employer’s name. Autobudget finds these deposits in your bank sync and learns what each check comes to. Everyone in the household sees the amounts.'
+                        }
+                    >
+                        <Input
+                            value={draft.pay_match ?? ''}
+                            placeholder="ACME PAYROLL"
+                            onChange={(e) => setDraft({ ...draft, pay_match: e.target.value })}
+                        />
+                    </Field>
+                </div>
+            )}
             {errors.member && <p className="text-sm text-destructive">{errors.member}</p>}
             <div className="flex flex-wrap justify-between gap-2">
                 {editing.id && canRemove ? (
@@ -434,10 +513,12 @@ function CushionForm({
     cushion,
     automatic,
     defaultCushion,
+    hint,
 }: {
     cushion: number;
     automatic: boolean;
     defaultCushion: number;
+    hint: number;
 }) {
     const form = useForm({ automatic, amount: amountField(cushion) });
 
@@ -475,11 +556,55 @@ function CushionForm({
                         </Field>
                     </div>
                 )}
+                {hint > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        Someone's pay here varies. A cushion of at least {money(hint, true)} covers a short week without
+                        touching a bill.
+                    </p>
+                )}
                 <Button type="submit" disabled={form.processing}>
                     Save cushion
                 </Button>
             </form>
         </Panel>
+    );
+}
+
+function PayRangeNote({ member, range }: { member: Member; range?: PayRange }) {
+    if (!range || range.count === 0) {
+        return (
+            <p className="mt-1 text-sm text-muted-foreground">
+                {member.pay_match
+                    ? 'No checks found in bank sync yet. You can also enter a check at a payday check-in.'
+                    : 'Enter a check at a payday check-in, or match it to bank sync, to learn its range.'}
+            </p>
+        );
+    }
+
+    const safe = range.safe;
+    const planOn = () =>
+        router.put(
+            `/members/${member.id}`,
+            { ...memberPayload(memberDraft(member)), take_home: (safe / 100).toFixed(2) },
+            { preserveScroll: true },
+        );
+
+    return (
+        <div className="mt-1 space-y-1 text-sm text-muted-foreground">
+            <p>
+                {range.count === 1
+                    ? `One check so far: ${money(range.low)}.`
+                    : `${range.count} checks in six months, from ${money(range.low)} to ${money(range.high)}, typically ${money(range.typical)}.`}
+            </p>
+            {safe > 0 && safe !== member.take_home && (
+                <p className="flex flex-wrap items-center gap-2">
+                    Most checks beat {money(safe)}, so it's a safe take-home to plan on.
+                    <Button size="sm" variant="outline" onClick={planOn}>
+                        Plan on {money(safe)}
+                    </Button>
+                </p>
+            )}
+        </div>
     );
 }
 

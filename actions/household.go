@@ -26,6 +26,12 @@ type MemberDetails struct {
 	FirstDay   *int
 	SecondDay  *int
 	TakeHome   *int64
+	// VariablePay marks pay that changes from check to check.
+	VariablePay bool
+	// PayMatch is text in the bank description of this paycheck's deposits, looked for in
+	// MatchedBy's bank transactions. Blank stops matching.
+	PayMatch  *string
+	MatchedBy *int64
 }
 
 func (d MemberDetails) Check() error {
@@ -68,6 +74,10 @@ func (d MemberDetails) Model() models.Member {
 	if d.TakeHome != nil && *d.TakeHome == 0 {
 		m.TakeHome = nil
 	}
+	m.VariablePay = d.VariablePay
+	if m.PayMatch = blankMatch(d.PayMatch); m.PayMatch != nil {
+		m.PayMatchUserID = d.MatchedBy
+	}
 
 	return m
 }
@@ -77,12 +87,16 @@ func (d MemberDetails) values() db.Values {
 
 	return db.Values{
 		"name": m.Name, "frequency": m.Frequency, "next_payday": m.NextPayday, "first_day": m.FirstDay,
-		"second_day": m.SecondDay, "take_home": m.TakeHome,
+		"second_day": m.SecondDay, "take_home": m.TakeHome, "variable_pay": m.VariablePay, "pay_match": m.PayMatch,
+		"pay_match_user_id": m.PayMatchUserID,
 	}
 }
 
 func MemberDetailsOf(m models.Member) MemberDetails {
-	return MemberDetails{Name: m.Name, Frequency: m.Frequency, NextPayday: m.NextPayday, FirstDay: m.FirstDay, SecondDay: m.SecondDay, TakeHome: m.TakeHome}
+	return MemberDetails{
+		Name: m.Name, Frequency: m.Frequency, NextPayday: m.NextPayday, FirstDay: m.FirstDay, SecondDay: m.SecondDay, TakeHome: m.TakeHome,
+		VariablePay: m.VariablePay, PayMatch: m.PayMatch, MatchedBy: m.PayMatchUserID,
+	}
 }
 
 // CreateMember adds a paycheck to the household that pays into this budget.
@@ -108,7 +122,12 @@ func CreateMember(ctx context.Context, b Budget, d MemberDetails) (models.Member
 		return models.Member{}, err
 	}
 
-	return model.Find[models.Member](ctx, id)
+	member, err := model.Find[models.Member](ctx, id)
+	if err != nil {
+		return member, err
+	}
+
+	return member, LearnPay(ctx, member)
 }
 
 func UpdateMember(ctx context.Context, m models.Member, d MemberDetails) (models.Member, error) {
@@ -116,13 +135,35 @@ func UpdateMember(ctx context.Context, m models.Member, d MemberDetails) (models
 		return m, err
 	}
 
+	// Changing anything else keeps the deposits matched for whoever matched them.
+	match := blankMatch(d.PayMatch)
+	sameMatch := (match == nil && m.PayMatch == nil) || (match != nil && m.PayMatch != nil && strings.EqualFold(*match, *m.PayMatch))
+	if sameMatch {
+		d.MatchedBy = m.PayMatchUserID
+	}
+
 	values := d.values()
 	values["updated_at"] = date.Now(ctx)
-	if _, err := db.Table("members").WhereEq("id", m.ID).Update(ctx, values); err != nil {
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if !sameMatch {
+			if err := forgetBankPay(ctx, m.ID); err != nil {
+				return err
+			}
+		}
+		_, err := db.Table("members").WhereEq("id", m.ID).Update(ctx, values)
+
+		return err
+	})
+	if err != nil {
 		return m, err
 	}
 
-	return model.Find[models.Member](ctx, m.ID)
+	member, err := model.Find[models.Member](ctx, m.ID)
+	if err != nil || sameMatch {
+		return member, err
+	}
+
+	return member, LearnPay(ctx, member)
 }
 
 // ArchiveMember takes someone's paychecks out of every budget. What they paid alone becomes shared.

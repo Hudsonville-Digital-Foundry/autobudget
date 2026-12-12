@@ -17,6 +17,8 @@ var budgetProperties = map[string]any{
 		"items": object(map[string]any{
 			"member_id": map[string]any{"type": "integer", "description": "The paycheck, from members_list."},
 			"amount":    with(money, map[string]any{"description": "The fixed direct-deposit split this paycheck sends to the account. Leave it out when they move money by hand."}),
+			"fixed": with(money, map[string]any{"description": "A set amount this paycheck puts toward the shared bills every payday, whatever it comes to; " +
+				"the other paychecks cover the rest. Useful when pay varies. Leave it out to split by take-home."}),
 		}, "member_id"),
 	},
 }
@@ -27,6 +29,7 @@ type budgetInput struct {
 	Deposits *[]struct {
 		MemberID int64            `json:"member_id"`
 		Amount   *numeric.Decimal `json:"amount"`
+		Fixed    *numeric.Decimal `json:"fixed"`
 	} `json:"deposits"`
 }
 
@@ -44,6 +47,10 @@ func (in budgetInput) apply(d actions.BudgetDetails) actions.BudgetDetails {
 			if deposit.Amount != nil {
 				cents := actions.Cents(*deposit.Amount)
 				details.Amount = &cents
+			}
+			if deposit.Fixed != nil {
+				cents := actions.Cents(*deposit.Fixed)
+				details.Fixed = &cents
 			}
 			d.Deposits = append(d.Deposits, details)
 		}
@@ -102,7 +109,10 @@ func listBudgetsTool(ctx context.Context, call Call) (any, error) {
 func budgetRow(b actions.Budget, status any, shortBy, aheadBy, neededNow int64) map[string]any {
 	deposits := []map[string]any{}
 	for _, member := range b.Members {
-		deposits = append(deposits, map[string]any{"member_id": member.ID, "member": member.Name, "deposit_split": depositSplit(b.Deposits[member.ID])})
+		deposits = append(deposits, map[string]any{
+			"member_id": member.ID, "member": member.Name, "deposit_split": depositSplit(b.Deposits[member.ID]),
+			"fixed_bills_amount": depositSplit(b.Fixed[member.ID]),
+		})
 	}
 
 	return map[string]any{

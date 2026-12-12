@@ -176,6 +176,10 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 		}
 	}
 
+	if err := learnPayFromBank(ctx, connection); err != nil {
+		return err
+	}
+
 	var problem *string
 	if len(messages) > 0 {
 		joined := strings.Join(messages, " ")

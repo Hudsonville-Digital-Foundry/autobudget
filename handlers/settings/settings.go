@@ -42,11 +42,23 @@ func Show(r *web.Request) *web.Response {
 	}
 	deposits := []map[string]any{}
 	for _, member := range b.Members {
-		deposit := map[string]any{"member_id": member.ID, "amount": nil}
+		deposit := map[string]any{"member_id": member.ID, "amount": nil, "fixed": nil}
 		if amount, ok := b.Deposits[member.ID]; ok {
 			deposit["amount"] = amount
 		}
+		if fixed, ok := b.Fixed[member.ID]; ok {
+			deposit["fixed"] = fixed
+		}
 		deposits = append(deposits, deposit)
+	}
+
+	payRanges := map[int64]actions.PayRange{}
+	for _, member := range members {
+		if member.VariablePay {
+			if payRanges[member.ID], err = actions.PayRangeOf(r, member, b.Today(r)); err != nil {
+				return web.Fail(err)
+			}
+		}
 	}
 
 	return inertia.Render("Settings/Household", inertia.Props{
@@ -56,6 +68,9 @@ func Show(r *web.Request) *web.Response {
 		"members":         members,
 		"steady":          steady,
 		"cushion":         plan.Cushion,
+		"cushion_hint":    plan.CushionHint,
+		"pay_ranges":      payRanges,
+		"user_id":         user.ID,
 		"default_cushion": budget.DefaultCushion(b.Input(b.Today(r)).SetAsides, b.Today(r)),
 		"logins":          logins,
 		"sso":             sso(r, user),

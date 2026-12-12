@@ -37,7 +37,7 @@ For a tighter fence, let only [Anthropic's outbound IP addresses](https://platfo
 | `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
 | `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays by autopay, with rates, rewards, and any balance carried. Charge a bill to one with `setasides_update` and `card_id`. |
-| `loans_list`, `loans_create`, `loans_update`, `loans_archive` | Loans a budget pays, pay-later plans, and loans taken from a paycheck such as a 401(k) loan, with payoff dates and interest left. See [Debts](debts.md). |
+| `loans_list`, `loans_create`, `loans_update`, `loans_archive` | Loans a budget pays, pay-later plans, and loans taken from a paycheck such as a 401(k) loan, debt management plans, with payoff dates and interest left. See [Debts](debts.md). |
 | `debts_report`, `debts_update_settings` | Insights on loans and cards that carry a balance, payoff orders, and the budget's credit band and extra toward debts. |
 | `accounts_list`, `accounts_list_transactions` | Your own bank accounts and recent transactions from bank sync, with search. |
 | `accounts_link`, `accounts_sync` | Make a bank account check in a budget after each sync, or sync now. |

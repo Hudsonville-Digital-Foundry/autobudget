@@ -90,13 +90,16 @@ type Card struct {
 	PromoEndsOn *date.Date `json:"promo_ends_on"`
 	// CarriesBalance means it isn't paid in full each month: Balance is carried and Payment goes
 	// toward it monthly. A linked bank account keeps the balance current.
-	CarriesBalance bool       `json:"carries_balance"`
-	Balance        *int64     `json:"balance"`
-	Payment        *int64     `json:"payment"`
-	BankAccountID  *int64     `json:"bank_account_id"`
-	ArchivedAt     *time.Time `json:"archived_at"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	CarriesBalance bool   `json:"carries_balance"`
+	Balance        *int64 `json:"balance"`
+	Payment        *int64 `json:"payment"`
+	BankAccountID  *int64 `json:"bank_account_id"`
+	// DebtPlanID is the debt management plan (a loan) the card is enrolled in. A card in a plan
+	// is closed, and its balance is part of the plan's.
+	DebtPlanID *int64     `json:"debt_plan_id"`
+	ArchivedAt *time.Time `json:"archived_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 // Loan is money a budget's account pays back monthly, such as a car loan or mortgage. Amounts are

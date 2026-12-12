@@ -50,6 +50,7 @@ export const kindLabels: Record<DebtKind, string> = {
     personal: 'Personal loan',
     pay_later: 'Buy now, pay later',
     retirement: '401(k) loan',
+    debt_plan: 'Debt management plan',
     other: 'Other loan',
     card: 'Credit card',
 };
@@ -111,6 +112,7 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                                         loan.servicer,
                                         loan.member_id &&
                                             `from ${members.find((m) => m.id === loan.member_id)?.name ?? 'a'}'s paycheck`,
+                                        loan.kind === 'debt_plan' && planNote(stateOf('loan', loan.id)),
                                     ]
                                         .filter(Boolean)
                                         .join(', ')}
@@ -164,11 +166,17 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                                           : 'No rate entered',
                                     card.rewards,
                                     card.annual_fee ? `${money(card.annual_fee, true)} a year` : null,
-                                    card.carries_balance ? null : 'Paid in full',
+                                    card.debt_plan_id
+                                        ? `Closed, in ${debts.loans.find((l) => l.id === card.debt_plan_id)?.name ?? 'a debt management plan'}`
+                                        : card.carries_balance
+                                          ? null
+                                          : 'Paid in full',
                                 ]
                                     .filter(Boolean)
                                     .join(', ')}
-                                state={card.carries_balance ? stateOf('card', card.id) : undefined}
+                                state={
+                                    card.carries_balance && !card.debt_plan_id ? stateOf('card', card.id) : undefined
+                                }
                                 onEdit={() => setEditingCard(card)}
                             />
                         ))}
@@ -178,6 +186,7 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                             key={editingCard.id}
                             card={editingCard}
                             bankAccounts={bank_accounts}
+                            plans={debts.loans.filter((l) => l.kind === 'debt_plan')}
                             onDone={() => setEditingCard(null)}
                         />
                     )}
@@ -197,6 +206,17 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
             )}
         </AppLayout>
     );
+}
+
+function planNote(state: DebtState | undefined): string | null {
+    if (!state) return null;
+    const cards = state.enrolled_cards.length;
+    return [
+        cards > 0 ? `${cards} ${cards === 1 ? 'card' : 'cards'}` : null,
+        state.fee > 0 ? `plus a ${money(state.fee, true)} monthly fee` : null,
+    ]
+        .filter(Boolean)
+        .join(', ');
 }
 
 function DebtRow({
@@ -652,9 +672,13 @@ function LoanDialog({
                     )}
                     {!fromPaycheck && draft.bill && (
                         <Field
-                            label="Escrow and extras"
+                            label={draft.kind === 'debt_plan' ? 'Agency fee each month' : 'Escrow and extras'}
                             error={errors.escrow}
-                            hint="What the bill adds on top of the payment each month, such as taxes, insurance, or mortgage insurance. Left empty, linking a bigger bill fills in the difference."
+                            hint={
+                                draft.kind === 'debt_plan'
+                                    ? 'What the agency keeps each month. It pays down nothing, so it stays out of the balance. The payment above is what reaches the creditors.'
+                                    : 'What the bill adds on top of the payment each month, such as taxes, insurance, or mortgage insurance. Left empty, linking a bigger bill fills in the difference.'
+                            }
                         >
                             <Input
                                 inputMode="decimal"

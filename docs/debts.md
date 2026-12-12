@@ -18,6 +18,20 @@ A pay-later plan is a bill with an end (see [How it works](how-it-works.md)) plu
 
 A 401(k) loan is usually repaid out of each paycheck before it's deposited, so it never touches a budget's account. Add it with "Paid from" set to that person's paycheck and enter what comes out of each check. It has no bill, the report shows its payment as a monthly amount, and it's left out of the share of take-home pay, since take-home pay is already after it.
 
+## Debt management plans
+
+A debt management plan from a credit counseling agency rolls several cards into one payment, usually at reduced rates, and the agency pays each card from it. Enter it as one loan of kind "Debt management plan" linked to the bill that pays it:
+
+- the balance across the cards in the plan, the average of their reduced rates, and the payoff date from the agency's statement as the last payment
+- the enrollment date as when it started
+- what reaches the creditors each month as the payment, and the agency's monthly fee in "Agency fee each month"
+
+The fee pays down nothing, so it's left out of the balance and interest; the report still counts it in what goes to debts each month. Left empty, the payment comes from the bill less the fee, and a bill every other week counts as its yearly total over 12 months.
+
+Then edit each card in the plan and pick the plan under "Debt management plan". A card in a plan is closed: its balance counts once, as part of the plan's, it leaves the payoff plans and card insights, and no bill can be charged to it. Move any bills charged to a card before putting it in a plan. Removing the plan takes its cards out of it.
+
+The payoff plans put extra money toward other debts before the plan. The report also reminds you that most plans ask you not to open new credit and that a creditor that stops getting payments through the plan can put its original rate back, and it flags any loan that started after the plan began. Your plan's agreement or counselor has the rules that apply to you.
+
 ## Cards
 
 Cards still work the way they did: bills charged to a card leave the account on its autopay. A card can also hold its rate, rewards, annual fee, credit limit, and an introductory rate with the day it ends. A card that isn't paid in full each month carries a balance: give its rate, the balance, and what goes toward it each month, and it joins the payoff plan.

@@ -70,6 +70,8 @@ export interface Card {
     balance?: number | null;
     payment?: number | null;
     bank_account_id?: number | null;
+    /** The debt management plan (a loan) the card is enrolled in; the card is closed. */
+    debt_plan_id?: number | null;
 }
 
 export type DebtKind =
@@ -80,6 +82,7 @@ export type DebtKind =
     | 'personal'
     | 'pay_later'
     | 'retirement'
+    | 'debt_plan'
     | 'other'
     | 'card';
 
@@ -127,6 +130,9 @@ export interface DebtState {
     benchmark: Benchmark | null;
     payments_left: number;
     from_paycheck: boolean;
+    /** A debt management plan's monthly agency fee, and the cards in it. */
+    fee: number;
+    enrolled_cards: string[];
 }
 
 export interface Payoff {

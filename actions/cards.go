@@ -29,6 +29,8 @@ type CardDetails struct {
 	Balance        *int64
 	Payment        *int64
 	BankAccountID  *int64
+	// DebtPlanID is the debt management plan (a debt_plan loan) the card is enrolled in.
+	DebtPlanID *int64
 }
 
 func (d CardDetails) Check() error {
@@ -80,6 +82,7 @@ func (d CardDetails) values() db.Values {
 		"name": strings.TrimSpace(d.Name), "close_day": d.CloseDay, "due_day": d.DueDay, "rewards": blankNil(d.Rewards),
 		"annual_fee": d.AnnualFee, "credit_limit": d.CreditLimit, "rate": d.Rate, "promo_rate": d.PromoRate, "promo_ends_on": d.PromoEndsOn,
 		"carries_balance": d.CarriesBalance, "balance": d.Balance, "payment": d.Payment, "bank_account_id": zeroNil(d.BankAccountID),
+		"debt_plan_id": zeroNil(d.DebtPlanID),
 	}
 }
 
@@ -87,7 +90,7 @@ func CardDetailsOf(c models.Card) CardDetails {
 	return CardDetails{
 		Name: c.Name, CloseDay: c.CloseDay, DueDay: c.DueDay, Rewards: c.Rewards, AnnualFee: c.AnnualFee, CreditLimit: c.CreditLimit,
 		Rate: c.Rate, PromoRate: c.PromoRate, PromoEndsOn: c.PromoEndsOn, CarriesBalance: c.CarriesBalance, Balance: c.Balance,
-		Payment: c.Payment, BankAccountID: c.BankAccountID,
+		Payment: c.Payment, BankAccountID: c.BankAccountID, DebtPlanID: c.DebtPlanID,
 	}
 }
 
@@ -117,6 +120,9 @@ func CreateCard(ctx context.Context, user *models.User, b Budget, d CardDetails)
 	if err := checkBankAccount(ctx, user, d.BankAccountID, nil); err != nil {
 		return models.Card{}, err
 	}
+	if err := checkDebtPlan(ctx, b.Budget.ID, 0, d.DebtPlanID); err != nil {
+		return models.Card{}, err
+	}
 
 	values := d.values()
 	values["budget_id"] = b.Budget.ID
@@ -137,6 +143,9 @@ func UpdateCard(ctx context.Context, user *models.User, c models.Card, d CardDet
 	if err := checkBankAccount(ctx, user, d.BankAccountID, c.BankAccountID); err != nil {
 		return c, err
 	}
+	if err := checkDebtPlan(ctx, c.BudgetID, c.ID, d.DebtPlanID); err != nil {
+		return c, err
+	}
 
 	values := d.values()
 	values["updated_at"] = date.Now(ctx)
@@ -145,6 +154,35 @@ func UpdateCard(ctx context.Context, user *models.User, c models.Card, d CardDet
 	}
 
 	return model.Find[models.Card](ctx, c.ID)
+}
+
+// checkDebtPlan makes sure a card goes into a debt management plan of its own budget, and that no
+// bill is still charged to it, since a card in a plan is closed.
+func checkDebtPlan(ctx context.Context, budgetID, cardID int64, planID *int64) error {
+	planID = zeroNil(planID)
+	if planID == nil {
+		return nil
+	}
+	plans, err := db.Table("loans").WhereEq("id", *planID).WhereEq("budget_id", budgetID).WhereEq("kind", budget.DebtPlan).
+		WhereNull("archived_at").Count(ctx)
+	if err != nil {
+		return err
+	}
+	if plans == 0 {
+		return &Problem{"debt_plan_id", "Pick a debt management plan this budget pays."}
+	}
+	if cardID == 0 {
+		return nil
+	}
+	charged, err := db.Table("set_asides").WhereEq("card_id", cardID).WhereNull("archived_at").Count(ctx)
+	if err != nil {
+		return err
+	}
+	if charged > 0 {
+		return &Problem{"debt_plan_id", "Cards in a plan are closed, so move the bills charged to this card to another card or the account first."}
+	}
+
+	return nil
 }
 
 // ArchiveCard stops using a card. What was charged to it is paid from the account directly.

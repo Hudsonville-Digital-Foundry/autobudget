@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -103,11 +104,14 @@ func (d LoanDetails) withBillPayment(b Budget, linkedBefore *int64) LoanDetails 
 		if s.ID != *d.SetAsideID {
 			continue
 		}
+		monthly := s.Unit == string(budget.Month) && s.Every == 1
 		if d.Payment <= 0 {
-			d.Payment = max(s.Amount-d.escrow(), 0)
+			// A bill that isn't monthly, such as one every other week, pays its yearly total over 12 months.
+			perMonth := int64(math.Round(float64(s.Amount) * SetAsideInput(s).Repeat.PerYear() / 12))
+			d.Payment = max(perMonth-d.escrow(), 0)
 		}
 		newlyLinked := linkedBefore == nil || *linkedBefore != s.ID
-		if newlyLinked && d.Escrow == nil && s.Amount > d.Payment {
+		if monthly && newlyLinked && d.Escrow == nil && s.Amount > d.Payment {
 			extra := s.Amount - d.Payment
 			d.Escrow = &extra
 		}
@@ -206,6 +210,11 @@ func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan,
 		if _, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, values); err != nil {
 			return err
 		}
+		if l.Kind == budget.DebtPlan && d.Kind != budget.DebtPlan {
+			if _, err := db.Table("cards").WhereEq("debt_plan_id", l.ID).Update(ctx, db.Values{"debt_plan_id": nil, "updated_at": date.Now(ctx)}); err != nil {
+				return err
+			}
+		}
 		if d.SetAsideID == nil || *d.SetAsideID == 0 {
 			return nil
 		}
@@ -238,9 +247,16 @@ func sameDay(a, b *date.Date) bool {
 // ArchiveLoan takes a paid-off or refinanced loan off the list. Its bill stays until someone
 // removes it, since the last payment may still be due.
 func ArchiveLoan(ctx context.Context, l models.Loan) error {
-	_, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, db.Values{"archived_at": date.Now(ctx), "updated_at": date.Now(ctx)})
+	now := date.Now(ctx)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		// A finished debt management plan's cards stay closed, but their balances no longer belong to it.
+		if _, err := db.Table("cards").WhereEq("debt_plan_id", l.ID).Update(ctx, db.Values{"debt_plan_id": nil, "updated_at": now}); err != nil {
+			return err
+		}
+		_, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
 
-	return err
+		return err
+	})
 }
 
 // FindLoan finds an active loan in a budget this person can see, with that budget.
@@ -337,7 +353,15 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 		}
 		debt := budget.Debt{
 			ID: l.ID, Kind: l.Kind, Name: l.Name, Balance: balance, Rate: budget.Rate(l.Rate), Payment: l.Payment,
-			Benchmark: rates.For(l.Kind, band, term, latest),
+			Benchmark: rates.For(l.Kind, band, term, latest), StartedOn: l.StartedOn,
+		}
+		if l.Kind == budget.DebtPlan {
+			debt.Fee = ptrOr(l.Escrow)
+			for _, c := range b.Cards {
+				if c.DebtPlanID != nil && *c.DebtPlanID == l.ID {
+					debt.Enrolled = append(debt.Enrolled, c.Name)
+				}
+			}
 		}
 		if bill, ok := billOf(b, l); ok {
 			if payments, left, last, ends := SetAsideInput(bill).Remaining(in.Today); ends {
@@ -357,7 +381,7 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 		in.Debts = append(in.Debts, debt)
 	}
 	for _, c := range b.Cards {
-		if !c.CarriesBalance {
+		if !c.CarriesBalance || c.DebtPlanID != nil {
 			continue
 		}
 		balance := ptrOr(c.Balance)

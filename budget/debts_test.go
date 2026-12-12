@@ -193,3 +193,50 @@ func TestPayoffOrderLooksPastAPromoRate(t *testing.T) {
 	}
 	t.Fatal("no payoff insight")
 }
+
+func TestADebtManagementPlanTakesExtraMoneyLast(t *testing.T) {
+	enrolled := day("2026-06-01")
+	plan := Debt{ID: 1, Kind: DebtPlan, Name: "Card plan", Balance: 1_000_00, Rate: 9_000, Payment: 100_00, Fee: 25_00,
+		StartedOn: &enrolled, Enrolled: []string{"Store card", "Visa"}}
+	newer, older := day("2026-09-15"), day("2025-01-10")
+	car := Debt{ID: 2, Kind: DebtAutoUsed, Name: "Car", Balance: 20_000_00, Rate: 7_000, Payment: 400_00, StartedOn: &older}
+	later := Debt{ID: 3, Kind: DebtPayLater, Name: "Phone", Balance: 600_00, Payment: 50_00, StartedOn: &newer}
+	report := Debts(DebtInput{Today: day("2027-01-01"), Debts: []Debt{plan, car, later}, Extra: 200_00})
+
+	alone := report.Debts[0]
+	if alone.Fee != 25_00 || len(alone.EnrolledCards) != 2 || report.Payments != 575_00 {
+		t.Fatalf("plan = %+v, payments %d", alone, report.Payments)
+	}
+	if alone.InterestLeft <= 0 || alone.Balance != 1_000_00 {
+		t.Errorf("the fee isn't principal or interest: %+v", alone)
+	}
+	for _, p := range report.Payoffs {
+		for _, step := range p.Order {
+			if step.ID == 1 && step.PaidOffOn != *alone.PaidOffOn {
+				t.Errorf("%s put extra toward the plan: paid off %s, on its own %s", p.Strategy, step.PaidOffOn, *alone.PaidOffOn)
+			}
+		}
+	}
+
+	kinds := map[string]Insight{}
+	for _, insight := range report.Insights {
+		kinds[insight.Kind+"/"+insight.Title] = insight
+		if strings.Contains(insight.Detail, "—") {
+			t.Errorf("em dash in %s", insight.Detail)
+		}
+	}
+	if _, ok := kinds["payoff_order/Pay Car first"]; !ok {
+		t.Errorf("insights = %v", report.Insights)
+	}
+	rules, ok := kinds["debt_plan/Keep Card plan on its own payments"]
+	if !ok || !strings.Contains(rules.Detail, "$25 a month") || !strings.Contains(rules.Detail, "Store card, Visa") ||
+		!strings.Contains(rules.Detail, "original rate") {
+		t.Errorf("debt plan insight = %+v", rules)
+	}
+	if insight, ok := kinds["new_credit/Phone started after Card plan began"]; !ok || insight.Level != "warning" {
+		t.Errorf("insights = %v", report.Insights)
+	}
+	if _, ok := kinds["new_credit/Car started after Card plan began"]; ok {
+		t.Error("the car started before the plan")
+	}
+}

@@ -24,6 +24,9 @@ var cardProperties = map[string]any{
 	"balance":         nullableMoney("The balance carried from month to month, in dollars. A linked bank account keeps it current instead."),
 	"payment":         nullableMoney("What is paid toward the carried balance each month, in dollars."),
 	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "One of the caller's own bank accounts from accounts_list that keeps the balance current, or null."},
+	"debt_plan_id": map[string]any{"type": []string{"integer", "null"},
+		"description": "The debt management plan (a debt_plan loan from loans_list) the card is enrolled in, or null. A card in a plan is closed: " +
+			"no bills can be charged to it, and its balance counts as part of the plan's, so it leaves the payoff plans and card insights."},
 }
 
 func nullableMoney(description string) map[string]any {
@@ -48,6 +51,7 @@ type cardInput struct {
 	Balance        optional[numeric.Decimal] `json:"balance"`
 	Payment        optional[numeric.Decimal] `json:"payment"`
 	BankAccountID  optional[int64]           `json:"bank_account_id"`
+	DebtPlanID     optional[int64]           `json:"debt_plan_id"`
 }
 
 func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
@@ -74,6 +78,7 @@ func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
 	setOptional(in.Balance, &d.Balance, actions.Cents)
 	setOptional(in.Payment, &d.Payment, actions.Cents)
 	setOptional(in.BankAccountID, &d.BankAccountID, same[int64])
+	setOptional(in.DebtPlanID, &d.DebtPlanID, same[int64])
 
 	return d
 }
@@ -137,7 +142,7 @@ func cardRow(c models.Card) map[string]any {
 		"id": c.ID, "name": c.Name, "close_day": c.CloseDay, "due_day": c.DueDay, "rewards": c.Rewards,
 		"annual_fee": dollarsOf(c.AnnualFee), "credit_limit": dollarsOf(c.CreditLimit), "rate": percentOf(c.Rate),
 		"promo_rate": percentOf(c.PromoRate), "promo_ends_on": c.PromoEndsOn, "carries_balance": c.CarriesBalance,
-		"balance": dollarsOf(c.Balance), "payment": dollarsOf(c.Payment), "bank_account_id": c.BankAccountID,
+		"balance": dollarsOf(c.Balance), "payment": dollarsOf(c.Payment), "bank_account_id": c.BankAccountID, "debt_plan_id": c.DebtPlanID,
 	}
 }
 

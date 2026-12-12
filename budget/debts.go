@@ -38,10 +38,13 @@ const (
 	DebtPayLater = "pay_later"
 	// DebtRetirement is a loan from a 401(k) or similar plan, usually repaid from each paycheck.
 	DebtRetirement = "retirement"
-	DebtOther      = "other"
+	// DebtPlan is a debt management plan from a credit counseling agency: one payment the agency
+	// spreads over the enrolled cards, usually at reduced rates.
+	DebtPlan  = "debt_plan"
+	DebtOther = "other"
 )
 
-var DebtKinds = []string{DebtAutoNew, DebtAutoUsed, DebtMortgage, DebtStudent, DebtPersonal, DebtPayLater, DebtRetirement, DebtOther}
+var DebtKinds = []string{DebtAutoNew, DebtAutoUsed, DebtMortgage, DebtStudent, DebtPersonal, DebtPayLater, DebtRetirement, DebtPlan, DebtOther}
 
 // Debt is a loan, or a card's carried balance, and what is paid on it each month.
 type Debt struct {
@@ -67,6 +70,12 @@ type Debt struct {
 	// FromPaycheck is a payment taken out of pay before it's deposited, such as a 401(k) loan's,
 	// so it isn't part of take-home pay.
 	FromPaycheck bool
+	// StartedOn is when the debt started, when known.
+	StartedOn *date.Date
+	// Fee is what a debt management plan's agency keeps from each month's payments, which pays
+	// down nothing. Enrolled are the names of the cards in the plan.
+	Fee      Cents
+	Enrolled []string
 }
 
 // Benchmark is a typical rate to compare a debt's rate with.
@@ -109,6 +118,9 @@ type DebtState struct {
 	// PaymentsLeft is from a payment schedule, or 0 without one.
 	PaymentsLeft int  `json:"payments_left"`
 	FromPaycheck bool `json:"from_paycheck"`
+	// Fee and EnrolledCards are a debt management plan's monthly agency fee and its cards.
+	Fee           Cents    `json:"fee"`
+	EnrolledCards []string `json:"enrolled_cards"`
 }
 
 // PayoffStep is when one debt is paid off in a payoff plan.
@@ -252,6 +264,10 @@ func Debts(in DebtInput) DebtReport {
 		state := DebtState{
 			ID: d.ID, Kind: d.Kind, Name: d.Name, Balance: d.Balance, Rate: d.Rate, CurrentRate: d.rateIn(in.Today),
 			Payment: d.Payment, Benchmark: d.Benchmark, PaymentsLeft: d.PaymentsLeft, FromPaycheck: d.FromPaycheck,
+			Fee: d.Fee, EnrolledCards: d.Enrolled,
+		}
+		if state.EnrolledCards == nil {
+			state.EnrolledCards = []string{}
 		}
 		state.MonthlyInterest = MonthlyInterest(d.Balance, state.CurrentRate)
 		if d.Balance > 0 && d.Payment > 0 {
@@ -273,9 +289,9 @@ func Debts(in DebtInput) DebtReport {
 		}
 		report.Debts = append(report.Debts, state)
 		report.Balance += d.Balance
-		report.Payments += d.Payment
+		report.Payments += d.Payment + d.Fee
 		if !d.FromPaycheck {
-			fromTakeHome += d.Payment
+			fromTakeHome += d.Payment + d.Fee
 		}
 	}
 	if takeHome := MonthlyTakeHome(in.Members); takeHome > 0 && fromTakeHome > 0 {
@@ -349,11 +365,13 @@ func payOff(today date.Date, debts []Debt, extra Cents, strategy string) Payoff 
 		}
 		if strategy != MinimumOnly {
 			slices.SortStableFunc(active, func(a, b int) int {
+				// A debt management plan takes extra money last, since its rates are usually reduced.
+				last := cmp.Compare(planLast(debts[a]), planLast(debts[b]))
 				// A promo rate ends, so the regular rate decides which debt costs most.
 				if strategy == Snowball {
-					return cmp.Or(cmp.Compare(balances[a], balances[b]), cmp.Compare(debts[b].Rate, debts[a].Rate))
+					return cmp.Or(last, cmp.Compare(balances[a], balances[b]), cmp.Compare(debts[b].Rate, debts[a].Rate))
 				}
-				return cmp.Or(cmp.Compare(debts[b].Rate, debts[a].Rate), cmp.Compare(balances[a], balances[b]))
+				return cmp.Or(last, cmp.Compare(debts[b].Rate, debts[a].Rate), cmp.Compare(balances[a], balances[b]))
 			})
 			for _, i := range active {
 				if left <= 0 {
@@ -404,6 +422,10 @@ func insights(in DebtInput, report DebtReport) []Insight {
 		}
 		if insight, ok := refinance(d, state, in.AskAt); ok {
 			out = append(out, insight)
+		}
+		if d.Kind == DebtPlan {
+			out = append(out, debtPlan(d))
+			out = append(out, newCredit(d, in.Debts)...)
 		}
 	}
 	if insight, ok := payoffOrder(report); ok {
@@ -505,6 +527,55 @@ func refinance(d Debt, state DebtState, own []string) (Insight, bool) {
 	}, true
 }
 
+func planLast(d Debt) int {
+	if d.Kind == DebtPlan {
+		return 1
+	}
+
+	return 0
+}
+
+func debtPlan(d Debt) Insight {
+	detail := "The payoff plans put extra money toward other debts first, since this plan's rates are usually already reduced. "
+	if d.Fee > 0 {
+		detail += fmt.Sprintf("The %s a month that goes to the agency pays down nothing, so it's left out of the balance and interest. ", whole(d.Fee))
+	}
+	if len(d.Enrolled) > 0 {
+		detail += fmt.Sprintf("Cards in a plan are closed: %s. ", strings.Join(d.Enrolled, ", "))
+	}
+	detail += "Most plans also ask you not to open new credit while you're in one, and a creditor that stops getting payments " +
+		"through the plan can put its original rate and minimum payment back. Check the plan's agreement or ask your counselor before taking on anything new."
+
+	return Insight{
+		Kind: "debt_plan", DebtID: d.ID, DebtKind: d.Kind, Level: "info",
+		Title:  fmt.Sprintf("Keep %s on its own payments", d.Name),
+		Detail: detail,
+	}
+}
+
+// newCredit flags debts that started after a debt management plan did, which most plans ask you
+// not to take on.
+func newCredit(plan Debt, debts []Debt) []Insight {
+	out := []Insight{}
+	if plan.StartedOn == nil {
+		return out
+	}
+	for _, d := range debts {
+		if d.ID == plan.ID && d.Kind == plan.Kind || d.StartedOn == nil || d.FromPaycheck || !plan.StartedOn.Before(*d.StartedOn) {
+			continue
+		}
+		out = append(out, Insight{
+			Kind: "new_credit", DebtID: d.ID, DebtKind: d.Kind, Level: "warning",
+			Title: fmt.Sprintf("%s started after %s began", d.Name, plan.Name),
+			Detail: fmt.Sprintf("%s started %s, after %s began %s. Most debt management plans ask you not to open new credit while "+
+				"you're in one. Check with your counselor that it doesn't put the plan's reduced rates at risk.",
+				d.Name, longDate(*d.StartedOn), plan.Name, longDate(*plan.StartedOn)),
+		})
+	}
+
+	return out
+}
+
 func payoffOrder(report DebtReport) (Insight, bool) {
 	payoffs := map[string]*Payoff{}
 	for i := range report.Payoffs {
@@ -547,7 +618,11 @@ var strategyWords = map[string]string{Avalanche: "Highest rate first", Snowball:
 func firstTarget(strategy string, report DebtReport) string {
 	best := DebtState{}
 	for _, d := range report.Debts {
-		if d.Payment <= 0 || d.Balance <= 0 {
+		if d.Payment <= 0 || d.Balance <= 0 || (d.Kind == DebtPlan && best.Name != "") {
+			continue
+		}
+		if best.Kind == DebtPlan && d.Kind != DebtPlan {
+			best = d
 			continue
 		}
 		better := d.Rate > best.Rate || (d.Rate == best.Rate && d.Balance < best.Balance)

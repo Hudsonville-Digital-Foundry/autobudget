@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"autobudget/handlers/forgotpasswords"
 	"autobudget/handlers/setup"
 	"autobudget/models"
 	"autobudget/services"
@@ -48,7 +49,7 @@ func Create(r *web.Request) *web.Response {
 	if sso.Enabled() {
 		ssoName = &sso.Name
 	}
-	return inertia.Render("Auth/Login", inertia.Props{"can_sign_up": open, "sso": ssoName})
+	return inertia.Render("Auth/Login", inertia.Props{"can_sign_up": open, "can_reset": forgotpasswords.CanEmail(r), "sso": ssoName})
 }
 
 func Store(r *web.Request) *web.Response {

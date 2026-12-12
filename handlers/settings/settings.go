@@ -10,6 +10,7 @@ import (
 	"autobudget/actions"
 	"autobudget/budget"
 	"autobudget/handlers/currentbudget"
+	"autobudget/handlers/singlesignon"
 	"autobudget/models"
 	"autobudget/services"
 )
@@ -59,6 +60,7 @@ func Show(r *web.Request) *web.Response {
 		"logins":          logins,
 		"sso":             sso(r, user),
 		"payday_emails":   user.PaydayEmails,
+		"sso_confirmed":   singlesignon.ConfirmedRecently(r),
 	})
 }
 

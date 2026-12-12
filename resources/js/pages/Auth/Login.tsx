@@ -4,7 +4,15 @@ import { Button, buttonVariants, Card, CardContent, Field, inputClass } from '@/
 import GuestLayout from '@/layouts/GuestLayout';
 import type { SharedProps } from '@/types';
 
-export default function Login({ can_sign_up, sso }: { can_sign_up: boolean; sso: string | null }) {
+export default function Login({
+    can_sign_up,
+    can_reset,
+    sso,
+}: {
+    can_sign_up: boolean;
+    can_reset: boolean;
+    sso: string | null;
+}) {
     const { status } = usePage<SharedProps>().props;
 
     return (
@@ -45,9 +53,16 @@ export default function Login({ can_sign_up, sso }: { can_sign_up: boolean; sso:
                                         className={inputClass}
                                     />
                                 </Field>
-                                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                                    <input type="checkbox" name="remember" value="true" /> Keep me signed in
-                                </label>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                    <label className="flex items-center gap-2 text-muted-foreground">
+                                        <input type="checkbox" name="remember" value="true" /> Keep me signed in
+                                    </label>
+                                    {can_reset && (
+                                        <Link href="/forgot-password" className="text-primary hover:underline">
+                                            Forgot your password?
+                                        </Link>
+                                    )}
+                                </div>
                                 <Button type="submit" disabled={processing} className="w-full">
                                     Sign in
                                 </Button>

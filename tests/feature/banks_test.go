@@ -293,3 +293,44 @@ func startDate(t *testing.T, req *httpclienttest.Request) time.Time {
 
 	return time.Unix(seconds, 0)
 }
+
+func TestASharedAccountShowsToTheHouseholdButStaysTheConnectorsToManage(t *testing.T) {
+	c := tests.New(t)
+	newFakeBridge(c)
+	user := tests.Household(t, c)
+	account := connectBank(t, c, user)
+	connection, _ := model.Query[models.BankConnection]().First(c.Context())
+	partner, err := actions.CreateLogin(c.Context(), user.HouseholdID, "Alex", "alex@autobudget.test", "password")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID)+"/sharing", map[string]any{"shared": true}).AssertNotFound()
+	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID)+"/sharing", map[string]any{"shared": true}).AssertRedirectBack()
+	c.AssertDatabaseHas("bank_accounts", db.Values{"id": account.ID, "shared": true})
+
+	c.ActingAs(&partner).Get("/settings/banks").AssertOK().AssertSee("Checking").AssertSee(`"mine":false`)
+	token := personalToken(t, c, &partner)
+	listed := call(c, token, "accounts_list", nil)["structuredContent"].(map[string]any)["accounts"].([]any)
+	if len(listed) != 1 || listed[0].(map[string]any)["mine"] != false {
+		t.Fatalf("Alex sees %v", listed)
+	}
+	transactions := call(c, token, "accounts_list_transactions", nil)["structuredContent"].(map[string]any)["transactions"].([]any)
+	if len(transactions) != 3 {
+		t.Fatalf("Alex sees %d transactions", len(transactions))
+	}
+
+	// Alex can link it to a budget, sync it, but not unshare or disconnect it.
+	b, _ := actions.CurrentBudget(c.Context(), &partner, 0)
+	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_id": b.ID}).AssertRedirectBack()
+	c.AssertDatabaseHas("bank_accounts", db.Values{"id": account.ID, "budget_id": b.ID})
+	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID)+"/sharing", map[string]any{"shared": false}).AssertInvalid("shared")
+	c.ActingAs(&partner).From("/settings/banks").Delete("/settings/banks/" + itoa(connection.ID)).AssertNotFound()
+	c.TravelTo(c.Now().Add(15 * time.Minute))
+	c.ActingAs(&partner).From("/settings/banks").PostJSON("/bank-syncs", map[string]any{"connection_id": connection.ID}).AssertRedirectBack()
+
+	// Unshared, it's gone for Alex again.
+	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID)+"/sharing", map[string]any{"shared": false}).AssertRedirectBack()
+	c.ActingAs(&partner).Get("/settings/banks").AssertOK().AssertDontSee("Checking")
+	c.ActingAs(&partner).From("/settings/banks").PostJSON("/bank-syncs", map[string]any{"connection_id": connection.ID}).AssertNotFound()
+}

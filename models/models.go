@@ -265,8 +265,10 @@ type BankAccount struct {
 	Available        *int64    `json:"available"`
 	BalanceAt        time.Time `json:"balance_at"`
 	BudgetID         *int64    `json:"budget_id"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	// Shared shows the account to everyone in the household, not only the person who connected it.
+	Shared    bool      `json:"shared"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type BankTransaction struct {

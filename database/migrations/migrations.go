@@ -17,4 +17,5 @@ var All = []db.Migration{
 	{Name: "2026_12_12_000001_add_loan_escrow", Run: addLoanEscrow},
 	{Name: "2026_12_12_000002_add_card_debt_plan", Run: addCardDebtPlan},
 	{Name: "2026_12_12_000003_add_variable_pay", Run: addVariablePay},
+	{Name: "2026_12_12_000004_add_bank_account_sharing", Run: addBankAccountSharing},
 }

@@ -23,7 +23,7 @@ var cardProperties = map[string]any{
 	"carries_balance": map[string]any{"type": "boolean", "description": "True when the card isn't paid in full each month. Then give rate, balance, and payment."},
 	"balance":         nullableMoney("The balance carried from month to month, in dollars. A linked bank account keeps it current instead."),
 	"payment":         nullableMoney("What is paid toward the carried balance each month, in dollars."),
-	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "One of the caller's own bank accounts from accounts_list that keeps the balance current, or null."},
+	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "A bank account from accounts_list that keeps the balance current, or null."},
 	"debt_plan_id": map[string]any{"type": []string{"integer", "null"},
 		"description": "The debt management plan (a debt_plan loan from loans_list) the card is enrolled in, or null. A card in a plan is closed: " +
 			"no bills can be charged to it, and its balance counts as part of the plan's, so it leaves the payoff plans and card insights."},

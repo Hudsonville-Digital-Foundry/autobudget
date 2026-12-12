@@ -12,7 +12,7 @@ import (
 	"autobudget/rates"
 )
 
-// BankAccount is one of the person's own bank accounts, to link to a loan or card.
+// BankAccount is a bank account the person can see, to link to a loan or card.
 type BankAccount struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`

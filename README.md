@@ -43,11 +43,11 @@ Tests: `DATABASE_URL=sqlite:storage/test.sqlite go test ./...` (CI also runs the
 
 ## How it's built
 
-Autobudget is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. The budget math in `budget/` has table-driven tests, and CI runs the full suite on SQLite and PostgreSQL for each pull request. If something in the code looks odd, please open an issue.
+Autobudget is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. The budget math in `budget/` has table-driven tests, and CI runs the full suite on SQLite and PostgreSQL for each pull request. If something in the code looks odd, a pull request that fixes it is welcome.
 
 ## Contributing and security
 
-Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public issue.
+Issues are turned off, so send a pull request instead, written by you or your agent. [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public pull request.
 
 ## License
 

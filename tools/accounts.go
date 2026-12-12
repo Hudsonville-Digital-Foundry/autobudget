@@ -12,14 +12,14 @@ func accountTools() []Tool {
 	return []Tool{
 		{
 			Name: "accounts_list", Title: "List bank accounts",
-			Description: "The person's own bank accounts read through SimpleFIN bank sync, with each one's balance, when the bank last reported it, " +
-				"and the budget it checks in after each sync. Also says when each connection last synced and any problem SimpleFIN reported. " +
-				"Empty when the person hasn't connected a bank. Other logins' bank accounts never show.",
+			Description: "The bank accounts read through SimpleFIN bank sync that the person can see: their own, and any another household member shared. " +
+				"Each has its balance, when the bank last reported it, the budget it checks in after each sync, who connected it, and whether it's shared. " +
+				"Also says when each connection last synced and any problem SimpleFIN reported. Another login's account shows only if they shared it.",
 			Schema: object(map[string]any{}), Effect: Read, Household: true, Run: listAccountsTool,
 		},
 		{
 			Name: "accounts_list_transactions", Title: "List bank transactions",
-			Description: "The person's own recent bank transactions from bank sync, newest first with pending ones on top. Amounts are dollars, " +
+			Description: "Recent bank transactions from bank sync in the accounts the person can see, newest first with pending ones on top. Amounts are dollars, " +
 				"negative for money out. Use it to spot-check a bill that came in high, find when a transfer landed, or total spending on something.",
 			Schema: object(map[string]any{
 				"account_id": account,
@@ -36,6 +36,16 @@ func accountTools() []Tool {
 				"account_id": account,
 				"budget_id":  map[string]any{"type": []string{"integer", "null"}, "description": "The budget, from budgets_list, or null for none."},
 			}, "account_id", "budget_id"), Effect: Write, Household: true, Run: linkAccountTool,
+		},
+		{
+			Name: "accounts_share", Title: "Share a bank account with the household",
+			Description: "Show a bank account to everyone in the household, so they see its balance and transactions and can link it to their budgets, " +
+				"or send shared false to show it only to the person who connected it. Only that person can change it. " +
+				"Lets one SimpleFIN connection serve the whole household.",
+			Schema: object(map[string]any{
+				"account_id": account,
+				"shared":     map[string]any{"type": "boolean", "description": "True to show it to the household, false for only the person who connected it."},
+			}, "account_id", "shared"), Effect: Write, Household: true, Run: shareAccountTool,
 		},
 		{
 			Name: "accounts_sync", Title: "Sync bank accounts now",
@@ -66,7 +76,7 @@ func listAccountsTool(ctx context.Context, call Call) (any, error) {
 			row := map[string]any{
 				"id": account.ID, "name": account.Name, "bank": account.Bank, "currency": account.Currency,
 				"balance": dollars(account.Balance), "balance_at": account.BalanceAt, "last_synced": connection.SyncedAt,
-				"budget": nil, "problem": connection.LastError,
+				"budget": nil, "problem": connection.LastError, "shared": account.Shared, "connected_by": connection.ConnectedBy, "mine": connection.Mine,
 			}
 			if account.Available != nil {
 				row["available"] = dollars(*account.Available)
@@ -125,6 +135,26 @@ func linkAccountTool(ctx context.Context, call Call) (any, error) {
 	}
 
 	return map[string]any{"id": account.ID, "name": account.Name, "budget_id": account.BudgetID}, nil
+}
+
+func shareAccountTool(ctx context.Context, call Call) (any, error) {
+	in, err := Input[struct {
+		AccountID int64 `json:"account_id"`
+		Shared    bool  `json:"shared"`
+	}](call)
+	if err != nil {
+		return nil, err
+	}
+	account, err := actions.FindBankAccount(ctx, call.User, in.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	account, err = actions.ShareBankAccount(ctx, call.User, account, in.Shared)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"id": account.ID, "name": account.Name, "shared": account.Shared}, nil
 }
 
 func syncAccountsTool(ctx context.Context, call Call) (any, error) {

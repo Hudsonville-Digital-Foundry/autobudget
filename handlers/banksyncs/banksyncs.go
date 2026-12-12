@@ -18,7 +18,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connection, err := actions.FindBankConnection(r, models.CurrentUser(r), form.ConnectionID)
+	connection, err := actions.FindSyncableBankConnection(r, models.CurrentUser(r), form.ConnectionID)
 	if err != nil {
 		return problems.Response(err)
 	}

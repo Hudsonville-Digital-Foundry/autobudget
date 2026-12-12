@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/handlers/bankaccounts"
+	"autobudget/handlers/bankaccountsharing"
 	"autobudget/handlers/banks"
 	"autobudget/handlers/banksyncs"
 	"autobudget/handlers/budgets"
@@ -100,6 +101,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/banks", banks.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("bank-connect"))
 		route.Delete("/settings/banks/{connection}", banks.Destroy)
 		route.Put("/bank-accounts/{account}", bankaccounts.Update)
+		route.Put("/bank-accounts/{account}/sharing", bankaccountsharing.Update)
 		route.Post("/bank-syncs", banksyncs.Store)
 		route.Get("/settings/sso", singlesignonlinks.Create)
 		route.Delete("/settings/sso", singlesignonlinks.Destroy)

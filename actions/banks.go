@@ -25,30 +25,49 @@ const syncOverlap = 5 * 24 * time.Hour
 // minManualSync keeps "Sync now" from spending the Bridge's daily allowance.
 const minManualSync = 10 * time.Minute
 
-// BankConnection is a connection with its accounts, as its owner sees it.
+// BankConnection is a connection with the accounts this person may see. Mine is false for someone
+// else's connection in the household, which shows only the accounts they shared.
 type BankConnection struct {
 	models.BankConnection
-	Accounts []models.BankAccount `json:"accounts"`
+	Mine        bool                 `json:"mine"`
+	ConnectedBy string               `json:"connected_by"`
+	Accounts    []models.BankAccount `json:"accounts"`
 }
 
-// BankConnections lists this person's own bank connections. Nobody else's show, even in the same
-// household.
+// BankConnections lists this person's own bank connections with all their accounts, then other
+// household members' connections with only the accounts they shared.
 func BankConnections(ctx context.Context, user *models.User) ([]BankConnection, error) {
-	connections, err := model.Query[models.BankConnection]().WhereEq("user_id", user.ID).OrderBy("id").Get(ctx)
+	connections, err := model.Query[models.BankConnection]().WhereEq("household_id", user.HouseholdID).OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	result := []BankConnection{}
+	mine, others := []BankConnection{}, []BankConnection{}
 	for _, connection := range connections {
-		accounts, err := model.Query[models.BankAccount]().WhereEq("bank_connection_id", connection.ID).OrderBy("bank").OrderBy("name").OrderBy("id").Get(ctx)
+		own := connection.UserID == user.ID
+		query := model.Query[models.BankAccount]().WhereEq("bank_connection_id", connection.ID)
+		if !own {
+			query = query.WhereEq("shared", true)
+		}
+		accounts, err := query.OrderBy("bank").OrderBy("name").OrderBy("id").Get(ctx)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, BankConnection{BankConnection: connection, Accounts: accounts})
+		if own {
+			mine = append(mine, BankConnection{BankConnection: connection, Mine: true, ConnectedBy: user.Name, Accounts: accounts})
+			continue
+		}
+		if len(accounts) == 0 {
+			continue
+		}
+		owner, err := model.Find[models.User](ctx, connection.UserID)
+		if err != nil {
+			return nil, err
+		}
+		others = append(others, BankConnection{BankConnection: connection, ConnectedBy: owner.Name, Accounts: accounts})
 	}
 
-	return result, nil
+	return append(mine, others...), nil
 }
 
 // ConnectBank claims a SimpleFIN setup token for this person and reads their accounts.
@@ -71,8 +90,26 @@ func ConnectBank(ctx context.Context, user *models.User, token string) (models.B
 	return connection, SyncBank(ctx, &connection)
 }
 
+// FindBankConnection finds one of this person's own connections, which only they can disconnect.
 func FindBankConnection(ctx context.Context, user *models.User, id int64) (models.BankConnection, error) {
 	connection, err := model.Query[models.BankConnection]().WhereEq("user_id", user.ID).WhereEq("id", id).First(ctx)
+	if db.IsNotFound(err) {
+		return connection, ErrNotFound
+	}
+
+	return connection, err
+}
+
+// FindSyncableBankConnection finds a connection this person may sync now: their own, or one with
+// an account shared with them.
+func FindSyncableBankConnection(ctx context.Context, user *models.User, id int64) (models.BankConnection, error) {
+	connection, err := model.Query[models.BankConnection]().WhereEq("household_id", user.HouseholdID).WhereEq("id", id).
+		WhereGroup(func(q *model.Builder[models.BankConnection]) *model.Builder[models.BankConnection] {
+			return q.WhereEq("user_id", user.ID).OrWhereGroup(func(q *model.Builder[models.BankConnection]) *model.Builder[models.BankConnection] {
+				return q.WhereIn("id", model.Query[models.BankAccount]().WhereEq("shared", true).Select("bank_connection_id"))
+			})
+		}).
+		First(ctx)
 	if db.IsNotFound(err) {
 		return connection, ErrNotFound
 	}
@@ -337,14 +374,33 @@ func checkInFromBank(ctx context.Context, account models.BankAccount) error {
 	})
 }
 
-// FindBankAccount finds one of this person's own bank accounts.
+// FindBankAccount finds a bank account this person may see: one of their own, or one someone else
+// in the household shared.
 func FindBankAccount(ctx context.Context, user *models.User, id int64) (models.BankAccount, error) {
 	account, err := model.Query[models.BankAccount]().WhereEq("id", id).
-		WhereIn("bank_connection_id", model.Query[models.BankConnection]().WhereEq("user_id", user.ID).Select("id")).
+		WhereIn("bank_connection_id", model.Query[models.BankConnection]().WhereEq("household_id", user.HouseholdID).Select("id")).
+		WhereGroup(func(q *model.Builder[models.BankAccount]) *model.Builder[models.BankAccount] {
+			return q.WhereEq("shared", true).OrWhereGroup(func(q *model.Builder[models.BankAccount]) *model.Builder[models.BankAccount] {
+				return q.WhereIn("bank_connection_id", model.Query[models.BankConnection]().WhereEq("user_id", user.ID).Select("id"))
+			})
+		}).
 		First(ctx)
 	if db.IsNotFound(err) {
 		return account, ErrNotFound
 	}
+
+	return account, err
+}
+
+// ShareBankAccount shows an account to everyone in the household, or only to the person who
+// connected it again. Only that person can change it. A budget someone else linked it to keeps
+// checking in from it.
+func ShareBankAccount(ctx context.Context, user *models.User, account models.BankAccount, shared bool) (models.BankAccount, error) {
+	if _, err := FindBankConnection(ctx, user, account.BankConnectionID); err != nil {
+		return account, &Problem{"shared", "Only the person who connected this bank can change who sees its accounts."}
+	}
+	account.Shared = shared
+	_, err := db.Table("bank_accounts").WhereEq("id", account.ID).Update(ctx, db.Values{"shared": shared, "updated_at": date.Now(ctx)})
 
 	return account, err
 }
@@ -392,7 +448,7 @@ type TransactionFilter struct {
 	Limit     int
 }
 
-// BankTransactions lists this person's own recent bank transactions, newest first, pending ones
+// BankTransactions lists recent transactions in the bank accounts this person may see, newest first, pending ones
 // on top.
 func BankTransactions(ctx context.Context, user *models.User, f TransactionFilter) ([]BankTransaction, error) {
 	connections, err := BankConnections(ctx, user)

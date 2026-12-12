@@ -1,6 +1,6 @@
 import { Form, router } from '@inertiajs/react';
 
-import { Button, Cell, Field, PageHeader, Panel, Select, Table, inputClass } from '@/components/ui';
+import { Button, Cell, Checkbox, Field, PageHeader, Panel, Select, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { money } from '@/lib/format';
 import type { Budget } from '@/types';
@@ -14,6 +14,7 @@ interface BankAccount {
     available: number | null;
     balance_at: string;
     budget_id: number | null;
+    shared: boolean;
 }
 
 interface Connection {
@@ -21,6 +22,8 @@ interface Connection {
     synced_at: string | null;
     last_error: string | null;
     created_at: string;
+    mine: boolean;
+    connected_by: string;
     accounts: BankAccount[];
 }
 
@@ -35,12 +38,15 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                 {connections.map((connection) => (
                     <Panel
                         key={connection.id}
-                        title="SimpleFIN"
-                        description={
+                        title={connection.mine ? 'SimpleFIN' : `SimpleFIN, shared by ${connection.connected_by}`}
+                        description={[
                             connection.synced_at
-                                ? `Last synced ${new Date(connection.synced_at).toLocaleString()}. Only you see these accounts.`
-                                : 'Not synced yet. Only you see these accounts.'
-                        }
+                                ? `Last synced ${new Date(connection.synced_at).toLocaleString()}.`
+                                : 'Not synced yet.',
+                            connection.mine
+                                ? 'Only you see these accounts unless you share one with the household.'
+                                : `${connection.connected_by} shared these accounts with the household.`,
+                        ].join(' ')}
                         actions={
                             <div className="flex gap-2">
                                 <Button
@@ -56,13 +62,15 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                                 >
                                     Sync now
                                 </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => router.delete(`/settings/banks/${connection.id}`)}
-                                >
-                                    Disconnect
-                                </Button>
+                                {connection.mine && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => router.delete(`/settings/banks/${connection.id}`)}
+                                    >
+                                        Disconnect
+                                    </Button>
+                                )}
                             </div>
                         }
                     >
@@ -70,7 +78,11 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                             <p className="mb-3 rounded bg-warning/10 px-3 py-2 text-sm">{connection.last_error}</p>
                         )}
                         <Table
-                            headers={['Account', 'Balance', 'Keeps up to date']}
+                            headers={
+                                connection.mine
+                                    ? ['Account', 'Balance', 'Keeps up to date', 'Household']
+                                    : ['Account', 'Balance', 'Keeps up to date']
+                            }
                             empty="SimpleFIN didn't share any accounts."
                         >
                             {connection.accounts.map((account) => (
@@ -91,7 +103,9 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                                             onChange={(e) =>
                                                 router.put(
                                                     `/bank-accounts/${account.id}`,
-                                                    { budget_id: e.target.value ? Number(e.target.value) : null },
+                                                    {
+                                                        budget_id: e.target.value ? Number(e.target.value) : null,
+                                                    },
                                                     { preserveScroll: true },
                                                 )
                                             }
@@ -104,6 +118,23 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                                             ))}
                                         </Select>
                                     </Cell>
+                                    {connection.mine && (
+                                        <Cell>
+                                            <label className="flex items-center gap-2 text-sm">
+                                                <Checkbox
+                                                    checked={account.shared}
+                                                    onChange={(e) =>
+                                                        router.put(
+                                                            `/bank-accounts/${account.id}/sharing`,
+                                                            { shared: e.target.checked },
+                                                            { preserveScroll: true },
+                                                        )
+                                                    }
+                                                />
+                                                Shared
+                                            </label>
+                                        </Cell>
+                                    )}
                                 </tr>
                             ))}
                         </Table>

@@ -94,25 +94,25 @@ func CardDetailsOf(c models.Card) CardDetails {
 	}
 }
 
-// checkBankAccount makes sure a newly linked bank account is the person's own. One someone else
-// linked before stays as it is.
+// checkBankAccount makes sure a newly linked bank account is one the person can see: their own or
+// one shared with the household. One someone else linked before stays as it is.
 func checkBankAccount(ctx context.Context, user *models.User, id, current *int64) error {
 	id = zeroNil(id)
 	if id == nil || (current != nil && *current == *id) {
 		return nil
 	}
 	if user == nil {
-		return &Problem{"bank_account_id", "Pick one of your own bank accounts."}
+		return &Problem{"bank_account_id", "Pick one of your bank accounts or one shared with you."}
 	}
 	if _, err := FindBankAccount(ctx, user, *id); err != nil {
-		return &Problem{"bank_account_id", "Pick one of your own bank accounts."}
+		return &Problem{"bank_account_id", "Pick one of your bank accounts or one shared with you."}
 	}
 
 	return nil
 }
 
 // CreateCard adds a credit card the budget's account pays off. The person adding it can link one
-// of their own bank accounts.
+// of the bank accounts they can see.
 func CreateCard(ctx context.Context, user *models.User, b Budget, d CardDetails) (models.Card, error) {
 	if err := d.Check(); err != nil {
 		return models.Card{}, err

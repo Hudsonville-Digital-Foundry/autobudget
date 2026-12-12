@@ -39,7 +39,7 @@ var loanProperties = map[string]any{
 		"description": "For a loan taken out of a paycheck before it's deposited, such as a 401(k) loan: the member (from members_list) whose pay it comes from. " +
 			"payment is then per paycheck, and no bill is needed since it never reaches the account."},
 	"bank_account_id": map[string]any{"type": []string{"integer", "null"},
-		"description": "One of the caller's own bank accounts from accounts_list that keeps the balance current, or null."},
+		"description": "A bank account from accounts_list that keeps the balance current, or null."},
 	"notes": map[string]any{"type": []string{"string", "null"}},
 }
 

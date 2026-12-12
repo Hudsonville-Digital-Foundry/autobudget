@@ -16,6 +16,8 @@ Website and docs: https://autobudget.hudsonvilledigital.com. Self-hosted with Do
 
 Read [how it works](docs/how-it-works.md), [self-hosting](docs/self-hosting.md), and [AI connections](docs/ai.md), or the same pages on the [docs site](https://autobudget.hudsonvilledigital.com/docs/).
 
+## Looking for 1.0?
+
 The original Autobudget was built on a different stack (Next.js on Neon) and is archived at [Hudsonville-Digital-Foundry/autobudget-v1](https://github.com/Hudsonville-Digital-Foundry/autobudget-v1). `autobudget import:old-app` brings an account across from it.
 
 ## Quick start

@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"encoding/base64"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -219,4 +221,75 @@ func TestClaudeReadsTransactionsAndLinksAnAccount(t *testing.T) {
 	if len(listed) != 1 || listed[0].(map[string]any)["balance"] != "3400.00" {
 		t.Fatalf("listed %v", listed)
 	}
+}
+
+func TestBankReadsStayInsideTheBridgesNinetyDays(t *testing.T) {
+	c := tests.New(t)
+	bank := newFakeBridge(c)
+	user := tests.Household(t, c)
+	connectBank(t, c, user)
+
+	bank.AssertSent(func(req *httpclienttest.Request) bool {
+		since := startDate(t, req)
+		return c.Now().Sub(since) < 89*24*time.Hour && c.Now().Sub(since) > 80*24*time.Hour
+	})
+}
+
+func TestAnAccountAddedAtSimpleFINLaterComesInWithItsHistory(t *testing.T) {
+	c := tests.New(t)
+	bank := newFakeBridge(c)
+	user := tests.Household(t, c)
+	connectBank(t, c, user)
+
+	now := c.Now().Add(7 * time.Hour)
+	savings := map[string]any{
+		"id": "acct-2", "name": "Savings", "conn_id": "c1", "currency": "USD",
+		"balance": "500.00", "balance-date": now.Unix(), "transactions": []any{},
+	}
+	checking := map[string]any{
+		"id": "acct-1", "name": "Checking", "conn_id": "c1", "currency": "USD",
+		"balance": "3400.00", "balance-date": now.Unix(), "transactions": []any{},
+	}
+	bank.accounts = httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+		if !strings.Contains(req.URL, "account=acct-2") {
+			return httpclienttest.JSON(map[string]any{
+				"errlist":     []any{},
+				"connections": []any{map[string]any{"conn_id": "c1", "name": "Lakeshore Credit Union"}},
+				"accounts":    []any{checking, savings},
+			})
+		}
+		history := map[string]any{}
+		for k, v := range savings {
+			history[k] = v
+		}
+		history["transactions"] = []any{map[string]any{"id": "s1", "posted": now.Add(-60 * 24 * time.Hour).Unix(), "amount": "100.00", "description": "Transfer in"}}
+		return httpclienttest.JSON(map[string]any{"errlist": []any{}, "accounts": []any{history}})
+	})
+
+	c.TravelTo(now)
+	if _, err := actions.SyncAllBanks(c.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	c.AssertDatabaseHas("bank_accounts", db.Values{"remote_id": "acct-2", "name": "Savings", "bank": "Lakeshore Credit Union", "balance": 50000})
+	c.AssertDatabaseHas("bank_transactions", db.Values{"remote_id": "s1", "amount": 10000})
+	bank.AssertSent(func(req *httpclienttest.Request) bool {
+		return strings.Contains(req.URL, "account=acct-2") && now.Sub(startDate(t, req)) > 80*24*time.Hour
+	})
+	// The account already known isn't read again in full.
+	bank.AssertNotSent(func(req *httpclienttest.Request) bool { return strings.Contains(req.URL, "account=acct-1") })
+}
+
+func startDate(t *testing.T, req *httpclienttest.Request) time.Time {
+	t.Helper()
+	u, err := url.Parse(req.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds, err := strconv.ParseInt(u.Query().Get("start-date"), 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return time.Unix(seconds, 0)
 }

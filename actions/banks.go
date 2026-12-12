@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,7 +143,8 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 	}
 	loc := (Budget{Household: household}).Location()
 	now := date.Now(ctx)
-	since := now.Add(-simplefin.MaxDays * 24 * time.Hour)
+	earliest := simplefin.Earliest(now)
+	since := earliest
 	if connection.SyncedAt != nil && connection.SyncedAt.Add(-syncOverlap).After(since) {
 		since = connection.SyncedAt.Add(-syncOverlap)
 	}
@@ -154,6 +156,12 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 			problem = "SimpleFIN refused access. The connection may have been turned off there, or the subscription needs renewing. Disconnect and connect again with a new setup token."
 		}
 		return saveSyncResult(ctx, connection, nil, &problem)
+	}
+	if since.After(earliest) {
+		accounts, err = withHistoryForNewAccounts(ctx, connection, accounts, earliest)
+		if err != nil {
+			return err
+		}
 	}
 
 	for _, remote := range accounts {
@@ -175,6 +183,43 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 	}
 
 	return saveSyncResult(ctx, connection, &now, problem)
+}
+
+// withHistoryForNewAccounts reads the full history of accounts this connection hasn't seen
+// before, such as one added at SimpleFIN after connecting, since a routine sync only reaches back a
+// few days. If that read fails, the account keeps the few days it has and fills in over time.
+func withHistoryForNewAccounts(ctx context.Context, connection *models.BankConnection, accounts []simplefin.Account, earliest time.Time) ([]simplefin.Account, error) {
+	ids := []string{}
+	for _, remote := range accounts {
+		ids = append(ids, remote.ID)
+	}
+	known, err := db.Table("bank_accounts").WhereEq("bank_connection_id", connection.ID).WhereIn("remote_id", ids).Pluck[string](ctx, "remote_id")
+	if err != nil {
+		return accounts, err
+	}
+	fresh := []string{}
+	for _, id := range ids {
+		if !slices.Contains(known, id) {
+			fresh = append(fresh, id)
+		}
+	}
+	if len(fresh) == 0 {
+		return accounts, nil
+	}
+
+	history, _, err := simplefin.Accounts(ctx, connection.AccessURL.Value, earliest, fresh...)
+	if err != nil {
+		return accounts, nil
+	}
+	for i, remote := range accounts {
+		for _, full := range history {
+			if full.ID == remote.ID {
+				accounts[i].Transactions = full.Transactions
+			}
+		}
+	}
+
+	return accounts, nil
 }
 
 func saveSyncResult(ctx context.Context, connection *models.BankConnection, syncedAt *time.Time, problem *string) error {

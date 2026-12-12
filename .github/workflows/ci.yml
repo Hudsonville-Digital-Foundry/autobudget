@@ -38,6 +38,7 @@ jobs:
                       go:
                           - '**'
                           - '!docs/**'
+                          - '!brand/**'
                           - '!**/*.md'
                           - '!LICENSE'
                           - '!.agents/**'
@@ -66,6 +67,7 @@ jobs:
                       site:
                           - 'site/**'
                           - 'docs/**'
+                          - 'brand/**'
                           - '.github/workflows/ci.yml'
 
     # SQLite is the default, and PostgreSQL is supported, so the tests run on both.

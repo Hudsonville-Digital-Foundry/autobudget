@@ -17,14 +17,15 @@ var loanProperties = map[string]any{
 	"name": map[string]any{"type": "string", "description": "What the loan is called, such as Car loan."},
 	"kind": map[string]any{"type": "string", "enum": budget.DebtKinds,
 		"description": "auto_new or auto_used for a car bought new or used, mortgage, student, personal, pay_later for a buy now, pay later plan " +
-			"(Affirm, Klarna, Afterpay), retirement for a 401(k) loan, or other."},
+			"(Affirm, Klarna, Afterpay), retirement for a 401(k) loan, debt_plan for a debt management plan from a credit counseling agency, or other."},
 	"servicer": map[string]any{"type": []string{"string", "null"}, "description": "Who it's paid to, such as the bank or servicer."},
 	"rate":     map[string]any{"type": []string{"string", "number"}, "description": "The interest rate (APR) as a percent, such as 6.49."},
 	"balance":  money,
 	"payment": map[string]any{"type": "string",
 		"description": "The monthly payment in dollars, such as 412.00, or with member_id what comes out of each paycheck. Left out with set_aside_id, it's the bill's amount."},
 	"escrow": map[string]any{"type": []string{"string", "null"},
-		"description": "What the linked bill adds on top of payment, such as a mortgage's escrow (taxes, insurance) and mortgage insurance, in dollars. " +
+		"description": "What the linked bill adds on top of payment each month, in dollars: a mortgage's escrow (taxes, insurance) and mortgage insurance, " +
+			"or a debt_plan's monthly agency fee, which pays down nothing. " +
 			"The bill's amount is payment plus escrow. Linking a loan to a bill that's bigger than payment fills this in with the difference."},
 	"due_day": map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": 31, "description": "The day of the month the payment is due."},
 	"term_months": map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": 600,
@@ -105,7 +106,10 @@ func debtTools() []Tool {
 			Description: "Add a loan the budget's account pays. Set add_bill with due_day to also add a monthly bill for the payment " +
 				"(ending on matures_on), so the plan sets money aside for it; or link an existing bill with set_aside_id. For a pay-later plan, " +
 				"set up its bill's schedule first (setasides_from_schedule), then add it as kind pay_later with set_aside_id and rate 0. " +
-				"For a 401(k) loan, use kind retirement with member_id and the per-paycheck payment; it adds no bill.",
+				"For a 401(k) loan, use kind retirement with member_id and the per-paycheck payment; it adds no bill. " +
+				"For a debt management plan, use kind debt_plan with the enrolled cards' total balance, their average reduced rate, matures_on from the " +
+				"agency's projected payoff date, started_on as the enrollment date, payment as what reaches the creditors each month, and escrow as the " +
+				"agency's monthly fee; then put each enrolled card in it with cards_update debt_plan_id.",
 			Schema: object(with(loanProperties, map[string]any{
 				"add_bill": map[string]any{"type": "boolean", "description": "Also add a monthly bill for the payment, due on due_day."},
 			}), "name", "kind", "rate"),
@@ -272,6 +276,9 @@ func debtsReportTool(ctx context.Context, call Call) (any, error) {
 		}
 		if d.FromPaycheck {
 			row["taken_from_paycheck"] = true
+		}
+		if d.Kind == budget.DebtPlan {
+			row["fee"], row["enrolled_cards"] = dollars(d.Fee), d.EnrolledCards
 		}
 		if d.Benchmark != nil {
 			row["compared_with"] = benchmarkRow(d.Benchmark)

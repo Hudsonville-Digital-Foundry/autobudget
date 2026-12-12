@@ -12,10 +12,13 @@ import type { BankAccountOption, Card } from '@/types';
 export default function CardForm({
     card,
     bankAccounts = [],
+    plans = [],
     onDone,
 }: {
     card: Card;
     bankAccounts?: BankAccountOption[];
+    /** Debt management plans the card can be enrolled in. */
+    plans?: { id: number; name: string }[];
     onDone: () => void;
 }) {
     const [name, setName] = useState(card.name);
@@ -31,6 +34,7 @@ export default function CardForm({
     const [promoRate, setPromoRate] = useState(rateField(card.promo_rate));
     const [promoEnds, setPromoEnds] = useState(card.promo_ends_on ?? '');
     const [bankAccount, setBankAccount] = useState(card.bank_account_id ? String(card.bank_account_id) : '');
+    const [plan, setPlan] = useState(card.debt_plan_id ? String(card.debt_plan_id) : '');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const options = { preserveScroll: true, onError: setErrors, onSuccess: onDone };
     const payload = {
@@ -47,6 +51,7 @@ export default function CardForm({
         promo_rate: blankNull(promoRate),
         promo_ends_on: blankNull(promoEnds),
         bank_account_id: carries && bankAccount ? Number(bankAccount) : null,
+        debt_plan_id: plan ? Number(plan) : null,
     };
     // Someone else's linked account isn't in this person's list, so keep it as it is.
     const linkedElsewhere = card.bank_account_id && !bankAccounts.some((a) => a.id === card.bank_account_id);
@@ -141,6 +146,22 @@ export default function CardForm({
                     <Input type="date" value={promoEnds} onChange={(e) => setPromoEnds(e.target.value)} />
                 </Field>
             </div>
+            {plans.length > 0 && (
+                <Field
+                    label="Debt management plan"
+                    error={errors.debt_plan_id}
+                    hint="A card in a plan is closed, and its balance counts as part of the plan's."
+                >
+                    <Select value={plan} onChange={(e) => setPlan(e.target.value)}>
+                        <option value="">Not in a plan</option>
+                        {plans.map((p) => (
+                            <option key={p.id} value={p.id}>
+                                {p.name}
+                            </option>
+                        ))}
+                    </Select>
+                </Field>
+            )}
             <div className="flex flex-wrap justify-between gap-2">
                 {card.id ? (
                     <Button

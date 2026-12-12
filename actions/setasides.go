@@ -79,6 +79,9 @@ func (d SetAsideDetails) Check(b Budget) error {
 	if d.CardID != nil && *d.CardID != 0 && !slices.ContainsFunc(b.Cards, func(c models.Card) bool { return c.ID == *d.CardID }) {
 		return &Problem{"card_id", "Choose a card this budget pays, or pay it from the account."}
 	}
+	if d.CardID != nil && slices.ContainsFunc(b.Cards, func(c models.Card) bool { return c.ID == *d.CardID && c.DebtPlanID != nil }) {
+		return &Problem{"card_id", "That card is closed in a debt management plan. Choose another card, or pay it from the account."}
+	}
 
 	return nil
 }

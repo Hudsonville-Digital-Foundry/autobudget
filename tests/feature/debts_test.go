@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -238,4 +239,64 @@ func TestLinkingAMortgageKeepsItsEscrowInTheBill(t *testing.T) {
 	c.ActingAs(user).From("/debts").PostJSON("/loans", map[string]any{
 		"name": "Bad", "kind": "mortgage", "rate": "6.5", "balance": "1", "payment": "1", "escrow": "-5",
 	}).AssertInvalid("escrow")
+}
+
+func TestADebtManagementPlanHoldsItsCards(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Household(t, c)
+	token := personalToken(t, c, user)
+	today := c.Now()
+
+	bill := call(c, token, "setasides_create", map[string]any{
+		"name": "Card plan", "kind": "bill", "amount": "300", "every": 2, "unit": "week", "next_due": today.AddDate(0, 0, 5).Format("2006-01-02"),
+	})["structuredContent"].(map[string]any)
+	created := call(c, token, "loans_create", map[string]any{
+		"name": "Card plan", "kind": "debt_plan", "rate": "8", "balance": "9000", "escrow": "25", "set_aside_id": bill["id"],
+		"started_on": today.AddDate(0, -3, 0).Format("2006-01-02"), "matures_on": today.AddDate(4, 0, 0).Format("2006-01-02"),
+	})
+	if created["isError"] != false {
+		t.Fatalf("loans_create failed: %v", created)
+	}
+	planID := created["structuredContent"].(map[string]any)["id"]
+	// $300 every other week is $650 a month, less the $25 fee.
+	c.AssertDatabaseHas("loans", db.Values{"id": planID, "payment": 62500, "escrow": 2500})
+	c.AssertDatabaseHas("set_asides", db.Values{"id": bill["id"], "amount": 30000})
+
+	card := call(c, token, "cards_create", map[string]any{
+		"name": "Store card", "close_day": 3, "due_day": 28, "carries_balance": true, "rate": "29.99", "balance": "2000", "payment": "80",
+	})["structuredContent"].(map[string]any)
+	gym := call(c, token, "setasides_create", map[string]any{
+		"name": "Gym", "amount": "40", "next_due": today.AddDate(0, 0, 9).Format("2006-01-02"), "card_id": card["id"],
+	})["structuredContent"].(map[string]any)
+
+	refused := call(c, token, "cards_update", map[string]any{"card_id": card["id"], "debt_plan_id": planID})
+	if refused["isError"] != true || !strings.Contains(refused["content"].([]any)[0].(map[string]any)["text"].(string), "move the bills") {
+		t.Fatalf("enrolling a card with bills on it = %v", refused)
+	}
+	call(c, token, "setasides_update", map[string]any{"set_aside_id": gym["id"], "card_id": 0})
+	enrolled := call(c, token, "cards_update", map[string]any{"card_id": card["id"], "debt_plan_id": planID})
+	if enrolled["isError"] != false {
+		t.Fatalf("cards_update failed: %v", enrolled)
+	}
+
+	report := call(c, token, "debts_report", nil)["structuredContent"].(map[string]any)
+	debts := report["debts"].([]any)
+	if len(debts) != 1 {
+		t.Fatalf("the enrolled card's balance counts once, in the plan: %v", debts)
+	}
+	plan := debts[0].(map[string]any)
+	if plan["fee"] != "25.00" || len(plan["enrolled_cards"].([]any)) != 1 {
+		t.Fatalf("plan = %v", plan)
+	}
+	if !strings.Contains(fmt.Sprint(report["insights"]), "Keep Card plan on its own payments") {
+		t.Errorf("insights = %v", report["insights"])
+	}
+
+	charged := call(c, token, "setasides_update", map[string]any{"set_aside_id": gym["id"], "card_id": card["id"]})
+	if charged["isError"] != true {
+		t.Errorf("a bill was charged to a closed card: %v", charged)
+	}
+
+	c.ActingAs(user).From("/debts").Delete("/loans/" + fmt.Sprint(planID)).AssertRedirectBack()
+	c.AssertDatabaseHas("cards", db.Values{"id": card["id"], "debt_plan_id": nil})
 }

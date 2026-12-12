@@ -2,6 +2,8 @@ package budget
 
 import (
 	"testing"
+
+	"go.laravel.com/date"
 )
 
 // ebay is the pay-later plan from an Affirm schedule: $209.65 on the 24th, the last of it $89.05
@@ -136,5 +138,27 @@ func TestEndedSetAside(t *testing.T) {
 	}
 	if len(plan.SteadyChanges) != 0 {
 		t.Errorf("SteadyChanges = %+v, want none once it has ended", plan.SteadyChanges)
+	}
+}
+
+func TestPresentValueOfAPlanWithInterest(t *testing.T) {
+	plan := ebay()
+	today := day("2026-12-12")
+
+	if got := plan.PresentValue(today, 0); got != 3*20965+8905 {
+		t.Errorf("PresentValue at 0%% = %d, want the sum of the payments, 71800", got)
+	}
+	// At 36% APR (3% a month) the four payments are worth about $672 today, as Affirm shows.
+	got := plan.PresentValue(today, 36_000)
+	if got < 67100 || got > 67300 {
+		t.Errorf("PresentValue at 36%% = %d, want about 67200", got)
+	}
+
+	report := Debts(DebtInput{Today: today, Debts: []Debt{{
+		ID: 1, Kind: DebtPayLater, Name: "eBay", Balance: got, Rate: 36_000, Payment: 20965,
+		EndsOn: &[]date.Date{day("2027-03-24")}[0], PaymentsLeft: 4, ScheduledLeft: 71800,
+	}}})
+	if state := report.Debts[0]; state.InterestLeft != 71800-got || state.Balance != got {
+		t.Errorf("pay-later state = %+v, want interest left %d", state, 71800-got)
 	}
 }

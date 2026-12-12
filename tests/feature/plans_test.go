@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"math"
+	"strconv"
 	"testing"
 
 	"go.laravel.com/date"
@@ -51,6 +53,19 @@ func TestClaudeSetsUpAPayLaterPlanFromItsSchedule(t *testing.T) {
 	debt := report["debts"].([]any)[0].(map[string]any)
 	if debt["balance"] != "718.00" || debt["payments_left"] != float64(4) || debt["paid_off_on"] != last.String() {
 		t.Errorf("pay-later debt = %v", debt)
+	}
+
+	// With an APR, the balance is the payments discounted by it, and the interest is what's left over.
+	call(c, token, "loans_update", map[string]any{"loan_id": debt["id"], "rate": "36"})
+	report = call(c, token, "debts_report", map[string]any{})["structuredContent"].(map[string]any)
+	debt = report["debts"].([]any)[0].(map[string]any)
+	if debt["balance"] == "718.00" || debt["balance"].(string) < "660" || debt["balance"].(string) > "690" {
+		t.Errorf("pay-later balance at 36%% = %v, want about $675", debt["balance"])
+	}
+	balance, _ := strconv.ParseFloat(debt["balance"].(string), 64)
+	interest, _ := strconv.ParseFloat(debt["interest_left"].(string), 64)
+	if math.Abs(balance+interest-718) > 0.005 {
+		t.Errorf("balance %v plus interest left %v should be the $718 of payments", balance, interest)
 	}
 
 	forecast := call(c, token, "budget_forecast", map[string]any{})["structuredContent"].(map[string]any)

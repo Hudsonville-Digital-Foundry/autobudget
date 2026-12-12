@@ -315,9 +315,11 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 		if bill, ok := billOf(b, l); ok {
 			if payments, left, last, ends := SetAsideInput(bill).Remaining(in.Today); ends {
 				debt.EndsOn, debt.PaymentsLeft = &last, payments
-				// A pay-later plan charges no interest, so what's left on its schedule is what's owed.
+				// A pay-later plan's payments include its interest, so what's owed today is those
+				// payments discounted by its rate; at 0% that's their sum.
 				if l.Kind == budget.DebtPayLater && !linked {
-					debt.Balance = left
+					debt.Balance = SetAsideInput(bill).PresentValue(in.Today, budget.Rate(l.Rate))
+					debt.ScheduledLeft = left
 				}
 			}
 		}

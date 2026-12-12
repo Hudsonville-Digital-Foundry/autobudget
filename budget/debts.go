@@ -61,6 +61,9 @@ type Debt struct {
 	// is one; they stand in for working out the payoff from the rate.
 	EndsOn       *date.Date
 	PaymentsLeft int
+	// ScheduledLeft is what the schedule's payments add up to, interest included, so the interest
+	// left is what they add up to beyond the balance.
+	ScheduledLeft Cents
 	// FromPaycheck is a payment taken out of pay before it's deposited, such as a 401(k) loan's,
 	// so it isn't part of take-home pay.
 	FromPaycheck bool
@@ -264,6 +267,9 @@ func Debts(in DebtInput) DebtReport {
 		if d.EndsOn != nil {
 			ends := *d.EndsOn
 			state.PaidOffOn, state.MonthsLeft, state.NeverPaidOff = &ends, monthsUntil(in.Today, ends), false
+			if d.ScheduledLeft > 0 {
+				state.InterestLeft = max(d.ScheduledLeft-d.Balance, 0)
+			}
 		}
 		report.Debts = append(report.Debts, state)
 		report.Balance += d.Balance

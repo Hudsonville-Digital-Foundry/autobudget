@@ -40,7 +40,7 @@ func accountTools() []Tool {
 		{
 			Name: "accounts_sync", Title: "Sync bank accounts now",
 			Description: "Read balances and transactions from SimpleFIN now instead of waiting for the next sync, which runs every few hours. " +
-				"SimpleFIN allows only a few reads a day, so use it sparingly.",
+				"Accounts added at SimpleFIN since the last sync come in with their recent history. SimpleFIN allows only a few reads a day, so use it sparingly.",
 			Schema: object(map[string]any{}), Effect: Write, Household: true, Run: syncAccountsTool,
 		},
 	}

@@ -19,8 +19,15 @@ import (
 	"autobudget/netguard"
 )
 
-// MaxDays is the longest span one request may cover on the Bridge.
+// MaxDays is the longest span one request may cover on the Bridge. A request for more comes back
+// capped, with a warning in errlist.
 const MaxDays = 90
+
+// Earliest is the furthest back a request starting now may reach. It stays two days inside
+// MaxDays because the Bridge counts whole days, so exactly 90 days back already reads as more.
+func Earliest(now time.Time) time.Time {
+	return now.AddDate(0, 0, -(MaxDays - 2))
+}
 
 var (
 	// ErrBadToken means the text pasted isn't a setup token.
@@ -89,18 +96,19 @@ type Transaction struct {
 }
 
 // Accounts reads every account with its transactions from since until now, pending ones
-// included. Messages are SimpleFIN's own words to show the person, such as a bank that needs
-// signing in again.
-func Accounts(ctx context.Context, access string, since time.Time) ([]Account, []string, error) {
+// included, or only the accounts named. Messages are SimpleFIN's own words to show the person,
+// such as a bank that needs signing in again.
+func Accounts(ctx context.Context, access string, since time.Time, only ...string) ([]Account, []string, error) {
 	base, user, password, err := split(access)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	res, err := client().RedactURL().BasicAuth(user, password).
-		QueryParam("start-date", strconv.FormatInt(since.Unix(), 10)).
-		QueryParam("pending", "1").
-		Get(ctx, base+"/accounts")
+	query := url.Values{"start-date": {strconv.FormatInt(since.Unix(), 10)}, "pending": {"1"}}
+	if len(only) > 0 {
+		query["account"] = only
+	}
+	res, err := client().RedactURL().BasicAuth(user, password).Query(query).Get(ctx, base+"/accounts")
 	if err != nil {
 		return nil, nil, fmt.Errorf("simplefin: couldn't reach SimpleFIN: %w", err)
 	}

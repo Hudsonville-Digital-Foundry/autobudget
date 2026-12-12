@@ -18,21 +18,22 @@ import (
 // Form is a loan as someone types it: dollars for amounts and a percent for the rate. AddBill
 // adds a monthly bill for the payment when the loan is added.
 type Form struct {
-	Name          string          `json:"name"`
-	Kind          string          `json:"kind"`
-	Servicer      *string         `json:"servicer"`
-	Rate          numeric.Decimal `json:"rate"`
-	Balance       numeric.Decimal `json:"balance"`
-	Payment       numeric.Decimal `json:"payment"`
-	DueDay        *int            `json:"due_day"`
-	TermMonths    *int            `json:"term_months"`
-	StartedOn     *date.Date      `json:"started_on"`
-	MaturesOn     *date.Date      `json:"matures_on"`
-	SetAsideID    *int64          `json:"set_aside_id"`
-	MemberID      *int64          `json:"member_id"`
-	BankAccountID *int64          `json:"bank_account_id"`
-	Notes         *string         `json:"notes"`
-	AddBill       bool            `json:"add_bill"`
+	Name          string           `json:"name"`
+	Kind          string           `json:"kind"`
+	Servicer      *string          `json:"servicer"`
+	Rate          numeric.Decimal  `json:"rate"`
+	Balance       numeric.Decimal  `json:"balance"`
+	Payment       numeric.Decimal  `json:"payment"`
+	Escrow        *numeric.Decimal `json:"escrow"`
+	DueDay        *int             `json:"due_day"`
+	TermMonths    *int             `json:"term_months"`
+	StartedOn     *date.Date       `json:"started_on"`
+	MaturesOn     *date.Date       `json:"matures_on"`
+	SetAsideID    *int64           `json:"set_aside_id"`
+	MemberID      *int64           `json:"member_id"`
+	BankAccountID *int64           `json:"bank_account_id"`
+	Notes         *string          `json:"notes"`
+	AddBill       bool             `json:"add_bill"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -43,6 +44,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Rate, rule.Required, rule.DecimalBetween(0, 3), rule.Min(0), rule.Max(100)),
 		rule.Field(&f.Balance, rule.Required, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(100_000_000)),
 		rule.Field(&f.Payment, rule.Required, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(10_000_000)),
+		rule.Field(&f.Escrow, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(10_000_000)),
 		rule.Field(&f.DueDay, rule.Between(1, 31)),
 		rule.Field(&f.TermMonths, rule.Between(1, 600)),
 		rule.Field(&f.Notes, rule.Max(5000)),
@@ -50,11 +52,17 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func (f Form) Details() actions.LoanDetails {
-	return actions.LoanDetails{
+	d := actions.LoanDetails{
 		Name: f.Name, Kind: f.Kind, Servicer: f.Servicer, Rate: actions.Rate(f.Rate), Balance: actions.Cents(f.Balance),
 		Payment: actions.Cents(f.Payment), DueDay: f.DueDay, TermMonths: f.TermMonths, StartedOn: f.StartedOn, MaturesOn: f.MaturesOn,
 		SetAsideID: f.SetAsideID, MemberID: f.MemberID, BankAccountID: f.BankAccountID, Notes: f.Notes,
 	}
+	if f.Escrow != nil {
+		escrow := actions.Cents(*f.Escrow)
+		d.Escrow = &escrow
+	}
+
+	return d
 }
 
 func Store(r *web.Request) *web.Response {

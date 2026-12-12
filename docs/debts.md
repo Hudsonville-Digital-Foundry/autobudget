@@ -8,7 +8,7 @@ Autobudget isn't a financial advisor. The comparisons use public averages and ar
 
 A loan has a kind (a car bought new or used, a mortgage, a student loan, a personal loan, buy now pay later, a 401(k) loan, or other), a rate, the balance owed, and the monthly payment. The due day, term, start date, last payment date, and lender are optional.
 
-A loan's payment can be paid by a monthly bill, so the plan sets money aside for it like any other bill. Adding a loan can add that bill for you, ending on the loan's last payment date, and changing the loan's payment or last payment date changes the bill too. Removing a loan (paid off or refinanced) leaves the bill until you remove it, since the last payment may still be due. A bill with an end archives itself after its last payment.
+A loan's payment can be paid by a monthly bill, so the plan sets money aside for it like any other bill. Adding a loan can add that bill for you, ending on the loan's last payment date, and changing the loan's payment or last payment date changes the bill too. A bill can carry more than the loan payment, such as a mortgage's escrow for taxes and insurance plus mortgage insurance. Enter that as the loan's escrow and the bill stays at the payment plus the escrow; linking a loan to a bill that's bigger than its payment fills the escrow in with the difference, so the bill keeps its full amount. Removing a loan (paid off or refinanced) leaves the bill until you remove it, since the last payment may still be due. A bill with an end archives itself after its last payment.
 
 ## Buy now, pay later
 

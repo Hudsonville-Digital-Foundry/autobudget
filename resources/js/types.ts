@@ -91,6 +91,8 @@ export interface Loan {
     rate: number;
     balance: number;
     payment: number;
+    /** What the linked bill adds on top of the payment, such as a mortgage's escrow. */
+    escrow: number | null;
     due_day: number | null;
     term_months: number | null;
     started_on: string | null;

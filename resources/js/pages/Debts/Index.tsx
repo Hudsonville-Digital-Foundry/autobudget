@@ -396,6 +396,7 @@ function blankLoan(): Loan {
         rate: 0,
         balance: 0,
         payment: 0,
+        escrow: null,
         due_day: null,
         term_months: null,
         started_on: null,
@@ -429,6 +430,7 @@ function LoanDialog({
         rate: loan.id ? rateField(loan.rate) : '',
         balance: loan.id ? amountField(loan.balance) : '',
         payment: loan.id ? amountField(loan.payment) : '',
+        escrow: loan.escrow ? amountField(loan.escrow) : '',
         due_day: loan.due_day ? String(loan.due_day) : '',
         term_months: loan.term_months ? String(loan.term_months) : '',
         started_on: loan.started_on ?? '',
@@ -462,6 +464,7 @@ function LoanDialog({
             rate: draft.rate.trim() || '0',
             balance: draft.balance.trim() || '0',
             payment: draft.payment.trim() || '0',
+            escrow: !fromPaycheck && draft.bill ? blankNull(draft.escrow) : null,
             due_day: draft.due_day ? Number(draft.due_day) : null,
             term_months: draft.term_months ? Number(draft.term_months) : null,
             started_on: blankNull(draft.started_on),
@@ -634,7 +637,7 @@ function LoanDialog({
                         <Field
                             label="Bill that pays it"
                             error={errors.set_aside_id}
-                            hint="A monthly bill sets money aside for the payment and stops after the last payment. Changing the payment here changes it there."
+                            hint="A monthly bill sets money aside for the payment and any escrow, and stops after the last payment. Changing either here changes the bill."
                         >
                             <Select value={draft.bill} onChange={(e) => set('bill')(e.target.value)}>
                                 <option value="">None</option>
@@ -645,6 +648,20 @@ function LoanDialog({
                                     </option>
                                 ))}
                             </Select>
+                        </Field>
+                    )}
+                    {!fromPaycheck && draft.bill && (
+                        <Field
+                            label="Escrow and extras"
+                            error={errors.escrow}
+                            hint="What the bill adds on top of the payment each month, such as taxes, insurance, or mortgage insurance. Left empty, linking a bigger bill fills in the difference."
+                        >
+                            <Input
+                                inputMode="decimal"
+                                value={draft.escrow}
+                                placeholder="0.00"
+                                onChange={(e) => set('escrow')(e.target.value)}
+                            />
                         </Field>
                     )}
                     {bankAccounts.length > 0 && !linkedElsewhere && (

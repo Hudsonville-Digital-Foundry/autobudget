@@ -122,6 +122,25 @@ func TestOldAppImportKeepsAMonthsBufferAsAutomatic(t *testing.T) {
 	c.AssertDatabaseHas("budgets", db.Values{"id": account.ID, "cushion": nil})
 }
 
+func TestOldAppImportLeavesOutBillsWithNoAmount(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Household(t, c)
+	account, _ := actions.CurrentBudget(c.Context(), user, 0)
+	today := date.Today(c.Context())
+	old := oldAccount(t, today)
+	old.Bills = append(old.Bills, actions.OldBill{Name: "Password manager", Amount: 0, Frequency: "annual", DueDay: 1, DueMonths: []int{1}, StartDate: today})
+
+	report, err := actions.ImportOldApp(c.Context(), account, old, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(report.Skipped, "\n"), "Password manager: no amount") {
+		t.Fatalf("skipped %q", report.Skipped)
+	}
+	c.AssertDatabaseHas("set_asides", db.Values{"name": "Mortgage"})
+	c.AssertDatabaseMissing("set_asides", db.Values{"name": "Password manager"})
+}
+
 func TestOldAppIsReadFromItsPostgresTables(t *testing.T) {
 	c := tests.New(t)
 	if db.From(c.Context()).Dialect() == db.SQLite {

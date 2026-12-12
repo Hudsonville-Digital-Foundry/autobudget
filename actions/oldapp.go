@@ -184,8 +184,9 @@ type OldImport struct {
 
 // ImportOldApp copies an old-app account into a budget: the paycheck becomes a member (or reuses
 // one with the same name), each active bill a set-aside, each savings goal a goal to reach at the
-// old pace, and the buffer the cushion. A set-aside whose name the budget already has is left
-// alone, so running it twice adds nothing. With write false it only reports what it would do.
+// old pace, and the buffer the cushion. A bill with no amount is left out, since a set-aside needs
+// one. A set-aside whose name the budget already has is left alone, so running it twice adds
+// nothing. With write false it only reports what it would do.
 func ImportOldApp(ctx context.Context, account models.Budget, old OldApp, write bool) (OldImport, error) {
 	var report OldImport
 	b, err := LoadBudget(ctx, account)
@@ -224,6 +225,10 @@ func ImportOldApp(ctx context.Context, account models.Budget, old OldApp, write 
 		}
 
 		for _, bill := range old.Bills {
+			if bill.Amount <= 0 {
+				report.Skipped = append(report.Skipped, bill.Name+": no amount in the old app")
+				continue
+			}
 			for _, d := range oldBillSetAsides(bill, today) {
 				if err := add(d, fmt.Sprintf("Bill %s: %s %s, next due %s", d.Name, mails.Money(d.Amount), repeatText(d), d.NextDue)); err != nil {
 					return err

@@ -109,8 +109,10 @@ type Loan struct {
 	Servicer *string `json:"servicer"`
 	Rate     int64   `json:"rate"`
 	// Balance is what's owed, unless a linked bank account says otherwise.
-	Balance    int64      `json:"balance"`
-	Payment    int64      `json:"payment"`
+	Balance int64 `json:"balance"`
+	Payment int64 `json:"payment"`
+	// Escrow is what the loan's bill carries on top of the payment, such as taxes and insurance.
+	Escrow     *int64     `json:"escrow"`
 	DueDay     *int       `json:"due_day"`
 	TermMonths *int       `json:"term_months"`
 	StartedOn  *date.Date `json:"started_on"`

@@ -8,11 +8,11 @@ Autobudget isn't a financial advisor. The comparisons use public averages and ar
 
 A loan has a kind (a car bought new or used, a mortgage, a student loan, a personal loan, buy now pay later, a 401(k) loan, or other), a rate, the balance owed, and the monthly payment. The due day, term, start date, last payment date, and lender are optional.
 
-A loan's payment can be paid by a monthly bill, so the plan sets money aside for it like any other bill. Adding a loan can add that bill for you, ending on the loan's last payment date, and changing the loan's payment or last payment date changes the bill too. Removing a loan (paid off or refinanced) leaves the bill until you remove it, since the last payment may still be due. A bill with an end archives itself after its last payment.
+A loan's payment can be paid by a monthly bill, so the plan sets money aside for it like any other bill. Adding a loan can add that bill for you, ending on the loan's last payment date, and changing the loan's payment or last payment date changes the bill too. A bill can carry more than the loan payment, such as a mortgage's escrow for taxes and insurance plus mortgage insurance. Enter that as the loan's escrow and the bill stays at the payment plus the escrow; linking a loan to a bill that's bigger than its payment fills the escrow in with the difference, so the bill keeps its full amount. Removing a loan (paid off or refinanced) leaves the bill until you remove it, since the last payment may still be due. A bill with an end archives itself after its last payment.
 
 ## Buy now, pay later
 
-A pay-later plan is a bill with an end (see [How it works](how-it-works.md)) plus a loan of kind "Buy now, pay later" linked to it. The loan's balance and payments left come from the bill's schedule, so they stay current without typing, unless a bank account keeps the balance. These plans usually charge no interest, so enter a rate of 0 unless yours has one. When the bill's last payment passes, the loan is archived with it.
+A pay-later plan is a bill with an end (see [How it works](how-it-works.md)) plus a loan of kind "Buy now, pay later" linked to it. The loan's balance and payments left come from the bill's schedule, so they stay current without typing, unless a bank account keeps the balance. Many plans charge no interest; for one that does, enter its APR. The payments already include the interest, so the balance is the payments still to come discounted by the APR, the payoff amount the lender shows, and the interest left is what the payments add up to beyond that. When the bill's last payment passes, the loan is archived with it.
 
 ## 401(k) loans
 

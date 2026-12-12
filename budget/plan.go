@@ -68,6 +68,28 @@ func (s SetAside) Remaining(today date.Date) (int, Cents, date.Date, bool) {
 	return payments, left, last, true
 }
 
+// PresentValue is what is owed today on a set-aside that ends, when its payments include interest
+// at an annual rate: each payment still to come, discounted by the rate for the periods until it.
+// It's the payoff balance a lender like Affirm shows, where the plain sum of the payments would
+// count the interest twice. At 0% it's the sum of the payments.
+func (s SetAside) PresentValue(today date.Date, rate Rate) Cents {
+	last, ok := s.Repeat.Last()
+	if !ok || s.Repeat.Unit == Once {
+		return 0
+	}
+
+	periodRate := 0.0
+	if perYear := s.Repeat.PerYear(); perYear > 0 {
+		periodRate = float64(rate) / 1000 / 100 / perYear
+	}
+	value := 0.0
+	for i, due := range s.Repeat.Dues(today.AddDays(-1), last) {
+		value += float64(s.AmountOn(due)) / math.Pow(1+periodRate, float64(i+1))
+	}
+
+	return Cents(math.Round(value))
+}
+
 // ActiveOn says whether a payday on this day still saves toward it: a set-aside that ends stops
 // counting in the steady transfer after its last due date.
 func (s SetAside) ActiveOn(day date.Date) bool {

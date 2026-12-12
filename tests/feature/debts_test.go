@@ -192,3 +192,50 @@ func TestRatesRefreshFromFRED(t *testing.T) {
 	}
 	fred.AssertSentCount(4)
 }
+
+func TestLinkingAMortgageKeepsItsEscrowInTheBill(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Household(t, c)
+	token := personalToken(t, c, user)
+
+	bill := call(c, token, "setasides_create", map[string]any{
+		"name": "Mortgage", "kind": "bill", "amount": "3173.89", "every": 1, "unit": "month",
+		"next_due": c.Now().AddDate(0, 0, 10).Format("2006-01-02"),
+	})["structuredContent"].(map[string]any)
+	billID := bill["id"]
+
+	created := call(c, token, "loans_create", map[string]any{
+		"name": "Mortgage", "kind": "mortgage", "rate": "6.125", "balance": "354971.18", "payment": "2256.59", "set_aside_id": billID,
+	})
+	if created["isError"] != false {
+		t.Fatalf("loans_create failed: %v", created)
+	}
+	loanID := created["structuredContent"].(map[string]any)["id"]
+	c.AssertDatabaseHas("loans", db.Values{"id": loanID, "payment": 225659, "escrow": 91730})
+	c.AssertDatabaseHas("set_asides", db.Values{"id": billID, "amount": 317389})
+
+	// A new payment keeps the escrow in the bill, and so does a new escrow amount.
+	call(c, token, "loans_update", map[string]any{"loan_id": loanID, "payment": "2300"})
+	c.AssertDatabaseHas("set_asides", db.Values{"id": billID, "amount": 321730})
+	call(c, token, "loans_update", map[string]any{"loan_id": loanID, "escrow": "950"})
+	c.AssertDatabaseHas("set_asides", db.Values{"id": billID, "amount": 325000})
+
+	listed := call(c, token, "loans_list", nil)["structuredContent"].(map[string]any)["loans"].([]any)
+	if loan := listed[0].(map[string]any); loan["escrow"] != "950.00" || loan["payment"] != "2300.00" {
+		t.Fatalf("loans_list = %v", loan)
+	}
+
+	// Adding a bill from the loan page puts the payment and escrow in it.
+	c.ActingAs(user).From("/debts").PostJSON("/loans", map[string]any{
+		"name": "Second home", "kind": "mortgage", "rate": "6.5", "balance": "200000", "payment": "1400", "escrow": "350.50",
+		"due_day": 1, "add_bill": true,
+	}).AssertRedirectBack()
+	second, err := model.Query[models.Loan]().WhereEq("name", "Second home").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseHas("set_asides", db.Values{"id": *second.SetAsideID, "amount": 175050})
+	c.ActingAs(user).From("/debts").PostJSON("/loans", map[string]any{
+		"name": "Bad", "kind": "mortgage", "rate": "6.5", "balance": "1", "payment": "1", "escrow": "-5",
+	}).AssertInvalid("escrow")
+}

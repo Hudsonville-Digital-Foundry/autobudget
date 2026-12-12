@@ -23,12 +23,15 @@ const Notice = "Autobudget isn't a financial advisor. These are rough comparison
 // LoanDetails are what someone enters about a loan. Amounts are in cents and the rate in
 // thousandths of a percent.
 type LoanDetails struct {
-	Name       string
-	Kind       string
-	Servicer   *string
-	Rate       int64
-	Balance    int64
-	Payment    int64
+	Name     string
+	Kind     string
+	Servicer *string
+	Rate     int64
+	Balance  int64
+	Payment  int64
+	// Escrow is what the bill that pays the loan carries on top of the payment each month, such
+	// as a mortgage's taxes, insurance, and mortgage insurance; nil or 0 for none.
+	Escrow     *int64
 	DueDay     *int
 	TermMonths *int
 	StartedOn  *date.Date
@@ -54,6 +57,9 @@ func (d LoanDetails) Check(b Budget) error {
 	}
 	if d.Balance < 0 {
 		return &Problem{"balance", "Enter zero or more."}
+	}
+	if d.Escrow != nil && *d.Escrow < 0 {
+		return &Problem{"escrow", "Enter zero or more."}
 	}
 	if d.Payment <= 0 {
 		if d.fromPaycheck() {
@@ -85,41 +91,62 @@ func (d LoanDetails) Check(b Budget) error {
 
 func (d LoanDetails) fromPaycheck() bool { return d.MemberID != nil && *d.MemberID != 0 }
 
-// withBillPayment fills in a missing payment from the bill that pays the loan, so a pay-later plan
-// can be added from its bill alone.
-func (d LoanDetails) withBillPayment(b Budget) LoanDetails {
-	if d.Payment > 0 || d.SetAsideID == nil {
+// withBillPayment fills in a missing payment from the bill that pays the loan, less any escrow, so
+// a pay-later plan can be added from its bill alone. When a loan is newly linked to a bill that's
+// larger than its payment and no escrow was given, the difference is the escrow, so linking a
+// mortgage keeps the taxes and insurance its bill carries.
+func (d LoanDetails) withBillPayment(b Budget, linkedBefore *int64) LoanDetails {
+	if d.SetAsideID == nil || *d.SetAsideID == 0 {
 		return d
 	}
 	for _, s := range b.SetAsides {
-		if s.ID == *d.SetAsideID {
-			d.Payment = s.Amount
+		if s.ID != *d.SetAsideID {
+			continue
+		}
+		if d.Payment <= 0 {
+			d.Payment = max(s.Amount-d.escrow(), 0)
+		}
+		newlyLinked := linkedBefore == nil || *linkedBefore != s.ID
+		if newlyLinked && d.Escrow == nil && s.Amount > d.Payment {
+			extra := s.Amount - d.Payment
+			d.Escrow = &extra
 		}
 	}
 
 	return d
 }
 
+func (d LoanDetails) escrow() int64 {
+	if d.Escrow == nil {
+		return 0
+	}
+
+	return *d.Escrow
+}
+
+// billAmount is what the bill that pays the loan should be: the payment and the escrow with it.
+func (d LoanDetails) billAmount() int64 { return d.Payment + d.escrow() }
+
 func (d LoanDetails) values() db.Values {
 	return db.Values{
 		"name": strings.TrimSpace(d.Name), "kind": d.Kind, "servicer": blankNil(d.Servicer), "rate": d.Rate, "balance": d.Balance,
-		"payment": d.Payment, "due_day": d.DueDay, "term_months": d.TermMonths, "started_on": d.StartedOn, "matures_on": d.MaturesOn,
+		"payment": d.Payment, "escrow": zeroNil(d.Escrow), "due_day": d.DueDay, "term_months": d.TermMonths, "started_on": d.StartedOn, "matures_on": d.MaturesOn,
 		"set_aside_id": zeroNil(d.SetAsideID), "member_id": zeroNil(d.MemberID), "bank_account_id": zeroNil(d.BankAccountID), "notes": blankNil(d.Notes),
 	}
 }
 
 func LoanDetailsOf(l models.Loan) LoanDetails {
 	return LoanDetails{
-		Name: l.Name, Kind: l.Kind, Servicer: l.Servicer, Rate: l.Rate, Balance: l.Balance, Payment: l.Payment, DueDay: l.DueDay,
+		Name: l.Name, Kind: l.Kind, Servicer: l.Servicer, Rate: l.Rate, Balance: l.Balance, Payment: l.Payment, Escrow: l.Escrow, DueDay: l.DueDay,
 		TermMonths: l.TermMonths, StartedOn: l.StartedOn, MaturesOn: l.MaturesOn, SetAsideID: l.SetAsideID, MemberID: l.MemberID,
 		BankAccountID: l.BankAccountID, Notes: l.Notes,
 	}
 }
 
-// CreateLoan adds a loan to a budget. With addBill, it also adds a monthly bill for the payment,
-// due on the loan's due day and ending when the loan matures, and links the two.
+// CreateLoan adds a loan to a budget. With addBill, it also adds a monthly bill for the payment and
+// any escrow, due on the loan's due day and ending when the loan matures, and links the two.
 func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails, addBill bool) (models.Loan, error) {
-	d = d.withBillPayment(b)
+	d = d.withBillPayment(b, nil)
 	if addBill && d.fromPaycheck() {
 		addBill = false
 	}
@@ -137,7 +164,7 @@ func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails,
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if addBill {
 			bill, err := CreateSetAside(ctx, b, SetAsideDetails{
-				Name: d.Name, Kind: models.Bill, Amount: d.Payment, Every: 1, Unit: string(budget.Month),
+				Name: d.Name, Kind: models.Bill, Amount: d.billAmount(), Every: 1, Unit: string(budget.Month),
 				NextDue: nextDay(b.Today(ctx), *d.DueDay), EndsOn: d.MaturesOn,
 			})
 			if err != nil {
@@ -162,10 +189,10 @@ func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails,
 	return model.Find[models.Loan](ctx, id)
 }
 
-// UpdateLoan changes a loan. When the payment or the date it matures changes and a monthly bill
-// pays it, the bill changes with it.
+// UpdateLoan changes a loan. When the payment, the escrow, or the date it matures changes and a
+// monthly bill pays it, the bill changes with it: its amount is the payment plus the escrow.
 func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan, d LoanDetails) (models.Loan, error) {
-	d = d.withBillPayment(b)
+	d = d.withBillPayment(b, l.SetAsideID)
 	if err := d.Check(b); err != nil {
 		return l, err
 	}
@@ -189,11 +216,11 @@ func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan,
 				return err
 			}
 		}
-		if d.Payment == l.Payment {
+		if d.billAmount() == LoanDetailsOf(l).billAmount() {
 			return nil
 		}
 		_, err := db.Table("set_asides").WhereEq("id", *d.SetAsideID).WhereEq("unit", string(budget.Month)).WhereEq("every", 1).
-			Update(ctx, db.Values{"amount": d.Payment, "updated_at": date.Now(ctx)})
+			Update(ctx, db.Values{"amount": d.billAmount(), "updated_at": date.Now(ctx)})
 
 		return err
 	})
@@ -315,9 +342,11 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 		if bill, ok := billOf(b, l); ok {
 			if payments, left, last, ends := SetAsideInput(bill).Remaining(in.Today); ends {
 				debt.EndsOn, debt.PaymentsLeft = &last, payments
-				// A pay-later plan charges no interest, so what's left on its schedule is what's owed.
+				// A pay-later plan's payments include its interest, so what's owed today is those
+				// payments discounted by its rate; at 0% that's their sum.
 				if l.Kind == budget.DebtPayLater && !linked {
-					debt.Balance = left
+					debt.Balance = SetAsideInput(bill).PresentValue(in.Today, budget.Rate(l.Rate))
+					debt.ScheduledLeft = left
 				}
 			}
 		}

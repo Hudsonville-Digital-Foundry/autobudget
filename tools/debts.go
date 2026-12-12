@@ -23,13 +23,16 @@ var loanProperties = map[string]any{
 	"balance":  money,
 	"payment": map[string]any{"type": "string",
 		"description": "The monthly payment in dollars, such as 412.00, or with member_id what comes out of each paycheck. Left out with set_aside_id, it's the bill's amount."},
+	"escrow": map[string]any{"type": []string{"string", "null"},
+		"description": "What the linked bill adds on top of payment, such as a mortgage's escrow (taxes, insurance) and mortgage insurance, in dollars. " +
+			"The bill's amount is payment plus escrow. Linking a loan to a bill that's bigger than payment fills this in with the difference."},
 	"due_day": map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": 31, "description": "The day of the month the payment is due."},
 	"term_months": map[string]any{"type": []string{"integer", "null"}, "minimum": 1, "maximum": 600,
 		"description": "The loan's full term in months, such as 60 or 360."},
 	"started_on": map[string]any{"type": []string{"string", "null"}, "description": "When the loan started, such as 2024-05-01."},
 	"matures_on": map[string]any{"type": []string{"string", "null"}, "description": "When the last payment is due, such as 2029-05-01."},
 	"set_aside_id": map[string]any{"type": []string{"integer", "null"},
-		"description": "The bill (from setasides_list) that pays it, or null. Changing the payment updates a monthly bill linked here, and " +
+		"description": "The bill (from setasides_list) that pays it, or null. Changing the payment or escrow updates a monthly bill linked here to payment plus escrow, and " +
 			"changing matures_on ends the bill then. For a pay_later plan whose bill has an end, the balance and payments left come from the bill's schedule."},
 	"member_id": map[string]any{"type": []string{"integer", "null"},
 		"description": "For a loan taken out of a paycheck before it's deposited, such as a 401(k) loan: the member (from members_list) whose pay it comes from. " +
@@ -40,20 +43,21 @@ var loanProperties = map[string]any{
 }
 
 type loanInput struct {
-	Name          *string             `json:"name"`
-	Kind          *string             `json:"kind"`
-	Servicer      optional[string]    `json:"servicer"`
-	Rate          *numeric.Decimal    `json:"rate"`
-	Balance       *numeric.Decimal    `json:"balance"`
-	Payment       *numeric.Decimal    `json:"payment"`
-	DueDay        optional[int]       `json:"due_day"`
-	TermMonths    optional[int]       `json:"term_months"`
-	StartedOn     optional[date.Date] `json:"started_on"`
-	MaturesOn     optional[date.Date] `json:"matures_on"`
-	SetAsideID    optional[int64]     `json:"set_aside_id"`
-	MemberID      optional[int64]     `json:"member_id"`
-	BankAccountID optional[int64]     `json:"bank_account_id"`
-	Notes         optional[string]    `json:"notes"`
+	Name          *string                   `json:"name"`
+	Kind          *string                   `json:"kind"`
+	Servicer      optional[string]          `json:"servicer"`
+	Rate          *numeric.Decimal          `json:"rate"`
+	Balance       *numeric.Decimal          `json:"balance"`
+	Payment       *numeric.Decimal          `json:"payment"`
+	Escrow        optional[numeric.Decimal] `json:"escrow"`
+	DueDay        optional[int]             `json:"due_day"`
+	TermMonths    optional[int]             `json:"term_months"`
+	StartedOn     optional[date.Date]       `json:"started_on"`
+	MaturesOn     optional[date.Date]       `json:"matures_on"`
+	SetAsideID    optional[int64]           `json:"set_aside_id"`
+	MemberID      optional[int64]           `json:"member_id"`
+	BankAccountID optional[int64]           `json:"bank_account_id"`
+	Notes         optional[string]          `json:"notes"`
 }
 
 func (in loanInput) apply(d actions.LoanDetails) actions.LoanDetails {
@@ -73,6 +77,7 @@ func (in loanInput) apply(d actions.LoanDetails) actions.LoanDetails {
 		d.Payment = actions.Cents(*in.Payment)
 	}
 	setOptional(in.Servicer, &d.Servicer, same[string])
+	setOptional(in.Escrow, &d.Escrow, func(v numeric.Decimal) int64 { return actions.Cents(v) })
 	setOptional(in.DueDay, &d.DueDay, same[int])
 	setOptional(in.TermMonths, &d.TermMonths, same[int])
 	setOptional(in.StartedOn, &d.StartedOn, same[date.Date])
@@ -180,7 +185,7 @@ func listLoansTool(ctx context.Context, call Call) (any, error) {
 func loanRow(l models.Loan) map[string]any {
 	return map[string]any{
 		"id": l.ID, "name": l.Name, "kind": l.Kind, "servicer": l.Servicer, "rate": actions.Percent(l.Rate).String(),
-		"balance": dollars(l.Balance), "payment": dollars(l.Payment), "due_day": l.DueDay, "term_months": l.TermMonths,
+		"balance": dollars(l.Balance), "payment": dollars(l.Payment), "escrow": optionalDollars(l.Escrow), "due_day": l.DueDay, "term_months": l.TermMonths,
 		"started_on": l.StartedOn, "matures_on": l.MaturesOn, "set_aside_id": l.SetAsideID, "member_id": l.MemberID, "from_paycheck": l.MemberID != nil,
 		"bank_account_id": l.BankAccountID, "notes": l.Notes,
 	}

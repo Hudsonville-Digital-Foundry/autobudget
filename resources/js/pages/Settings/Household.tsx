@@ -26,6 +26,8 @@ interface Props {
     logins: AuthUser[];
     sso: { name: string; linked: boolean } | null;
     payday_emails: boolean;
+    /** Whether this session signed in or confirmed through single sign-on in the last few minutes. */
+    sso_confirmed: boolean;
 }
 
 export default function Household({
@@ -39,6 +41,7 @@ export default function Household({
     logins,
     sso,
     payday_emails,
+    sso_confirmed,
 }: Props) {
     const [editing, setEditing] = useState<{ id: number; draft: MemberDraft } | null>(null);
     const [adding, setAdding] = useState(false);
@@ -208,6 +211,8 @@ export default function Household({
                         Email me when a payday needs something from me
                     </label>
                 </Panel>
+
+                <PasswordPanel sso={sso} confirmed={sso_confirmed} />
 
                 {sso && (
                     <Panel title={sso.name} description={`Sign in to Autobudget with your ${sso.name} account.`}>
@@ -507,5 +512,66 @@ function LoginForm() {
                 Add
             </Button>
         </form>
+    );
+}
+
+function PasswordPanel({ sso, confirmed }: { sso: Props['sso']; confirmed: boolean }) {
+    const form = useForm({ current_password: '', password: '', password_confirmation: '' });
+    const askCurrent = !confirmed;
+
+    return (
+        <Panel title="Password" description="Changing it signs you out on your other devices.">
+            <form
+                className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put('/settings/password', { preserveScroll: true, onSuccess: () => form.reset() });
+                }}
+            >
+                {askCurrent && (
+                    <Field label="Current password" error={form.errors.current_password}>
+                        <Input
+                            type="password"
+                            autoComplete="current-password"
+                            value={form.data.current_password}
+                            onChange={(e) => form.setData('current_password', e.target.value)}
+                        />
+                    </Field>
+                )}
+                <Field label="New password" error={form.errors.password}>
+                    <Input
+                        type="password"
+                        autoComplete="new-password"
+                        value={form.data.password}
+                        onChange={(e) => form.setData('password', e.target.value)}
+                    />
+                </Field>
+                <Field label="Confirm new password" error={form.errors.password_confirmation}>
+                    <Input
+                        type="password"
+                        autoComplete="new-password"
+                        value={form.data.password_confirmation}
+                        onChange={(e) => form.setData('password_confirmation', e.target.value)}
+                    />
+                </Field>
+                <Button type="submit" disabled={form.processing} className="sm:field-offset">
+                    Change
+                </Button>
+            </form>
+            {askCurrent && sso?.linked && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                    Only sign in with {sso.name}? {/* A full page visit, since it leaves for the provider. */}
+                    <a href="/settings/sso/confirm" className="text-primary hover:underline">
+                        Confirm with {sso.name}
+                    </a>{' '}
+                    and you can set a password without the old one.
+                </p>
+            )}
+            {confirmed && sso && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                    You signed in with {sso.name} a few minutes ago, so you don't need your current password.
+                </p>
+            )}
+        </Panel>
     );
 }

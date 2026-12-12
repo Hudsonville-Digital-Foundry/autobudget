@@ -24,7 +24,7 @@ The image is `ghcr.io/hudsonville-digital-foundry/autobudget:main`, rebuilt on e
 | `AUTOBUDGET_OPEN_SIGNUPS` | `false` | Lets anyone with the address set up another household. |
 | `AUTOBUDGET_OIDC_ISSUER` | empty | Turns on single sign-on. See below. |
 | `AUTOBUDGET_RATE_BENCHMARKS` | `true` | Fetches public loan and card rates from FRED weekly. `false` uses the rates bundled with the release. See [Debts](debts.md). |
-| `MAIL_MAILER` | `log` | `smtp` sends the optional payday email. `log` only writes it to the log. See below. |
+| `MAIL_MAILER` | `log` | `smtp` sends the optional payday email and password reset links. `log` only writes email to the log. See below. |
 | `SEED_DEMO_DATA` | `false` | Loads a sample household on first start (`demo@autobudget.test`, password `password`). |
 
 ## Single sign-on with Pocket ID
@@ -42,6 +42,12 @@ Autobudget can sign people in through [Pocket ID](https://pocket-id.org) or any 
     | `AUTOBUDGET_OIDC_CLIENT_SECRET` | the client secret, or empty for a public client |
 
 Single sign-on only signs in logins that already exist; it never creates a household or a login. The first time someone signs in, Autobudget matches them to a login by email address, but only when the provider says the address is verified (in Pocket ID, an admin turns on verified emails under Application Configuration). Anyone can also link their login from **Settings** while signed in with their password. After that, the provider's account ID is what matches, so changing the email address in either place doesn't matter. Unlinking is in **Settings** too.
+
+## Passwords
+
+Anyone signed in can change their password in **Settings**, which signs them out on their other devices. It asks for the current password, unless they signed in or confirmed with single sign-on in the last 15 minutes. So someone who only signs in with Pocket ID can pick **Confirm with Pocket ID** under the password form and set one without knowing the old one.
+
+When the app can send email (`MAIL_MAILER` set to `smtp`, as below), the sign-in page also offers **Forgot your password?**, which emails a link that works for an hour. With the default `log` mailer the link isn't offered; someone else in the household can remove and re-add the login with a new password instead.
 
 ## Payday email
 

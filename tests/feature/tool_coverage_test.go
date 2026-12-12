@@ -49,6 +49,7 @@ var withoutTools = map[string]string{
 	"POST /oauth/authorize":                "The person's own consent to an MCP client.",
 	"POST /settings/banks":                 "Claims a SimpleFIN setup token, a secret the person pastes in themselves.",
 	"DELETE /settings/banks/{connection}":  "Disconnects a bank, which a person does themselves.",
+	"PUT /settings/password":               "Changes the person's own password, a secret an MCP client shouldn't hold or set.",
 	"PUT /settings/emails":                 "Turns the person's own emails on or off, which they do themselves.",
 	"PUT /current-budget":                  "Picks the budget the pages show; every tool takes a budget argument instead.",
 }

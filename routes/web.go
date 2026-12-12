@@ -21,10 +21,13 @@ import (
 	"autobudget/handlers/debtsettings"
 	"autobudget/handlers/emailsettings"
 	"autobudget/handlers/forecast"
+	"autobudget/handlers/forgotpasswords"
 	"autobudget/handlers/home"
 	"autobudget/handlers/loans"
 	"autobudget/handlers/logins"
 	"autobudget/handlers/members"
+	"autobudget/handlers/passwords"
+	"autobudget/handlers/resetpasswords"
 	"autobudget/handlers/sessions"
 	"autobudget/handlers/setasides"
 	"autobudget/handlers/setasidetrials"
@@ -32,6 +35,7 @@ import (
 	"autobudget/handlers/setup"
 	"autobudget/handlers/setuppreviews"
 	"autobudget/handlers/singlesignon"
+	"autobudget/handlers/singlesignonconfirmations"
 	"autobudget/handlers/singlesignonlinks"
 )
 
@@ -40,6 +44,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 		route.Get("/login/sso", singlesignon.Create)
+		route.Get("/forgot-password", forgotpasswords.Create)
+		route.Post("/forgot-password", forgotpasswords.Store)
+		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset").Middleware(middleware.ThrottlePerMinute(30).WithBucket("password-reset-link"))
+		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/start", setup.Create).Name("setup")
 		route.Post("/start", setup.Store)
 		route.Post("/start/preview", setuppreviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("setup-preview"))
@@ -87,6 +95,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/logins", logins.Store)
 		route.Delete("/settings/logins/{user}", logins.Destroy)
 		route.Put("/settings/emails", emailsettings.Update)
+		route.Put("/settings/password", passwords.Update)
 		route.Get("/settings/banks", banks.Index)
 		route.Post("/settings/banks", banks.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("bank-connect"))
 		route.Delete("/settings/banks/{connection}", banks.Destroy)
@@ -94,6 +103,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/bank-syncs", banksyncs.Store)
 		route.Get("/settings/sso", singlesignonlinks.Create)
 		route.Delete("/settings/sso", singlesignonlinks.Destroy)
+		route.Get("/settings/sso/confirm", singlesignonconfirmations.Create)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

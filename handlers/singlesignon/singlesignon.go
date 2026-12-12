@@ -7,8 +7,10 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -20,9 +22,15 @@ import (
 )
 
 const (
-	requestKey = "oidc.request"
-	linkKey    = "oidc.link"
+	requestKey   = "oidc.request"
+	linkKey      = "oidc.link"
+	confirmKey   = "oidc.confirm"
+	confirmedKey = "oidc.confirmed_at"
 )
+
+// confirmedFor is how long a sign-in through the provider stands in for the current password, so
+// someone who only signs in that way can set one.
+const confirmedFor = 15 * time.Minute
 
 // Create sends someone who isn't signed in to the provider.
 func Create(r *web.Request) *web.Response {
@@ -43,8 +51,31 @@ func Begin(r *web.Request, linkUserID int64) *web.Response {
 	}
 	r.Session().Put(requestKey, request)
 	r.Session().Put(linkKey, linkUserID)
+	r.Session().Forget(confirmKey)
 
 	return web.Redirect(to)
+}
+
+// BeginConfirm sends the signed-in person to the provider to prove it's them, in place of their
+// current password. The provider's account must be the one linked to their login.
+func BeginConfirm(r *web.Request, userID int64) *web.Response {
+	res := Begin(r, userID)
+	if r.Session().Has(requestKey) {
+		r.Session().Put(confirmKey, true)
+	}
+
+	return res
+}
+
+// ConfirmedRecently is whether this session signed in or confirmed through the provider in the
+// last few minutes.
+func ConfirmedRecently(r *web.Request) bool {
+	at, ok := r.Session().Value[int64](confirmedKey)
+	return ok && date.Now(r).Sub(time.Unix(at, 0)) < confirmedFor
+}
+
+func markConfirmed(r *web.Request) {
+	r.Session().Put(confirmedKey, date.Now(r).Unix())
 }
 
 func callbackURL(r *web.Request) string {
@@ -67,6 +98,7 @@ func Callback(r *web.Request) *web.Response {
 	}
 	request, _ := r.Session().Pull[oidc.Request](requestKey)
 	linkUserID, _ := r.Session().Pull[int64](linkKey)
+	confirming, _ := r.Session().Pull[bool](confirmKey)
 	if request.State == "" || request.State != params.State {
 		return back(linkUserID, "That sign-in link expired. Please try again.")
 	}
@@ -80,6 +112,9 @@ func Callback(r *web.Request) *web.Response {
 		return back(linkUserID, cfg.Name+" didn't sign you in. Please try again.")
 	}
 
+	if linkUserID != 0 && confirming {
+		return confirm(r, cfg, linkUserID, claims)
+	}
 	if linkUserID != 0 {
 		return link(r, cfg, linkUserID, claims)
 	}
@@ -105,8 +140,22 @@ func signIn(r *web.Request, cfg services.OIDC, claims oidc.Claims) *web.Response
 	if err := auth.Login(r, &user, true); err != nil {
 		return web.Fail(err)
 	}
+	markConfirmed(r)
 
 	return auth.RedirectIntendedRoute("home")
+}
+
+func confirm(r *web.Request, cfg services.OIDC, userID int64, claims oidc.Claims) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil || user.ID != userID {
+		return web.Redirect("/login")
+	}
+	if user.OIDCSubject == nil || *user.OIDCSubject != claims.Subject {
+		return back(userID, "That "+cfg.Name+" account isn't the one linked to your login.")
+	}
+	markConfirmed(r)
+
+	return web.Redirect("/settings").With("status", "Confirmed with "+cfg.Name+". Set your new password below.")
 }
 
 func link(r *web.Request, cfg services.OIDC, userID int64, claims oidc.Claims) *web.Response {
@@ -125,6 +174,7 @@ func link(r *web.Request, cfg services.OIDC, userID int64, claims oidc.Claims) *
 	if err := model.Save(r, user); err != nil {
 		return web.Fail(err)
 	}
+	markConfirmed(r)
 
 	return web.Redirect("/settings").With("status", "Linked. You can sign in with "+cfg.Name+" now.")
 }

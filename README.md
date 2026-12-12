@@ -16,9 +16,9 @@ Website and docs: https://autobudget.hudsonvilledigital.com. Self-hosted with Do
 
 Read [how it works](docs/how-it-works.md), [self-hosting](docs/self-hosting.md), and [AI connections](docs/ai.md), or the same pages on the [docs site](https://autobudget.hudsonvilledigital.com/docs/).
 
-## Why "2"
+## Looking for 1.0?
 
-Autobudget 2 is a fresh start on the same idea. The first Autobudget (spring 2026) was a hosted Next.js app. It asked for payroll first and opened on an empty dashboard, assumed every budget started the year fully funded, counted weekly bills once a month while counting weekly paychecks every week, and never stored the account balance, so it couldn't tell you whether you were on track. This version starts from the bills, spreads catch-up over the paychecks before each due date, keeps all the math in `budget/` in whole cents, and checks itself against the real balance on payday. `autobudget import:old-app` brings an account across from the first version.
+The original Autobudget was built on a different stack (Next.js on Neon) and is archived at [Hudsonville-Digital-Foundry/autobudget-v1](https://github.com/Hudsonville-Digital-Foundry/autobudget-v1). `autobudget import:old-app` brings an account across from it.
 
 ## Quick start
 

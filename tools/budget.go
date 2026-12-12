@@ -59,6 +59,15 @@ func budgetTools() []Tool {
 				"balance": money,
 				"on":      with(day, map[string]any{"description": "The day the balance is from, today if left out."}),
 				"note":    text,
+				"paychecks": map[string]any{
+					"type": "array",
+					"description": "Optional: what paychecks that vary came to, each at its latest payday on or before `on`. " +
+						"Builds the range members_pay_history shows.",
+					"items": object(map[string]any{
+						"member_id": with(integer, map[string]any{"description": "The member, from members_list."}),
+						"amount":    with(money, map[string]any{"description": "The check's take-home."}),
+					}, "member_id", "amount"),
+				},
 			}, "balance"),
 			Effect: Write, Run: recordCheckInTool,
 		},
@@ -116,6 +125,7 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 		"balance_from":      plan.BalanceOn,
 		"covered_through":   plan.CoveredThrough,
 		"cushion":           dollars(plan.Cushion),
+		"cushion_hint":      depositSplit(plan.CushionHint),
 		"steady_total":      dollars(plan.SteadyTotal),
 		"transfers":         transfers,
 		"next_60_days":      timeline,
@@ -238,6 +248,10 @@ func recordCheckInTool(ctx context.Context, call Call) (any, error) {
 		Balance *numeric.Decimal `json:"balance"`
 		On      *date.Date       `json:"on"`
 		Note    *string          `json:"note"`
+		Pay     []struct {
+			MemberID int64           `json:"member_id"`
+			Amount   numeric.Decimal `json:"amount"`
+		} `json:"paychecks"`
 	}](call)
 	if err != nil {
 		return nil, err
@@ -254,6 +268,11 @@ func recordCheckInTool(ctx context.Context, call Call) (any, error) {
 	var on date.Date
 	if input.On != nil {
 		on = *input.On
+	}
+	for _, pay := range input.Pay {
+		if err := actions.RecordPay(ctx, b, &call.User.ID, on, pay.MemberID, actions.Cents(pay.Amount)); err != nil {
+			return nil, err
+		}
 	}
 	checkIn, plan, err := actions.RecordCheckIn(ctx, b, &call.User.ID, actions.Cents(*input.Balance), on, input.Note)
 	if err != nil {

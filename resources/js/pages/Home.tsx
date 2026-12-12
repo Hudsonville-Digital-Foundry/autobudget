@@ -17,7 +17,7 @@ interface Props {
     others: { id: number; name: string; status: Status; short_by: number; ahead_by: number; needed_now: number }[];
 }
 
-export default function Home({ plan, set_asides, last_check_in, today, others }: Props) {
+export default function Home({ plan, members, set_asides, last_check_in, today, others }: Props) {
     const checkedInToday = last_check_in?.on === today;
     const { budgets = [], current_budget } = usePage<SharedProps>().props;
     const name = budgets.find((budget) => budget.id === current_budget)?.name;
@@ -81,6 +81,22 @@ export default function Home({ plan, set_asides, last_check_in, today, others }:
                 </Panel>
             )}
 
+            {plan.cushion_hint > 0 && (
+                <Panel
+                    title="Raise the cushion"
+                    description="Someone's pay here varies from check to check."
+                    className="mt-6"
+                >
+                    <p className="text-sm">
+                        A cushion of at least {money(plan.cushion_hint, true)} covers a short week, when a transfer
+                        comes in light, without touching a bill.{' '}
+                        <Link href="/settings" className="text-primary hover:underline">
+                            Change the cushion
+                        </Link>
+                    </p>
+                </Panel>
+            )}
+
             {plan.cards.length > 0 && (
                 <Panel title="Credit cards" description="Paid in full from this account by autopay." className="mt-6">
                     <ul className="divide-y">
@@ -109,7 +125,7 @@ export default function Home({ plan, set_asides, last_check_in, today, others }:
                 }
                 className="mt-6"
             >
-                <CheckInForm today={today} />
+                <CheckInForm today={today} members={members} />
             </Panel>
 
             <Panel title="Coming up" description="The next 60 days, with the balance after each." className="mt-6">

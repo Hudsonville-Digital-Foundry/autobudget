@@ -35,6 +35,22 @@ export interface Member {
     second_day: number | null;
     /** Cents per paycheck. */
     take_home: number | null;
+    /** Pay that changes from check to check, such as hourly pay. */
+    variable_pay: boolean;
+    /** Text in the bank description of this paycheck's deposits. */
+    pay_match: string | null;
+    pay_match_user_id: number | null;
+}
+
+/** How a paycheck that varies has run over the last six months, in cents. */
+export interface PayRange {
+    count: number;
+    low: number;
+    typical: number;
+    high: number;
+    /** A take-home to plan on, or 0 until there are three checks. */
+    safe: number;
+    records: { id: number; paid_on: string; amount: number; source: 'bank' | 'person' }[];
 }
 
 export interface SetAside {
@@ -270,6 +286,8 @@ export interface Plan {
     deposit_total: number;
     split_changes: SplitChange[];
     steady_changes: SteadyChange[];
+    /** A cushion to suggest because someone's pay varies, or 0. */
+    cushion_hint: number;
     paychecks: Paycheck[];
     timeline: TimelineEvent[];
     set_asides: SetAsideState[];

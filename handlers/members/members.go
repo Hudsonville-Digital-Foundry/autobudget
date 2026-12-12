@@ -21,6 +21,10 @@ type Form struct {
 	FirstDay   *int             `json:"first_day"`
 	SecondDay  *int             `json:"second_day"`
 	TakeHome   *numeric.Decimal `json:"take_home"`
+	// VariablePay marks pay that changes from check to check; PayMatch is how its deposits read in
+	// the bank, looked for in this login's bank sync.
+	VariablePay bool    `json:"variable_pay"`
+	PayMatch    *string `json:"pay_match"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -31,11 +35,15 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.FirstDay, rule.Between(1, 31)),
 		rule.Field(&f.SecondDay, rule.Between(1, 31)),
 		rule.Field(&f.TakeHome, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(10_000_000)),
+		rule.Field(&f.PayMatch, rule.Max(100)),
 	)
 }
 
 func (f Form) Details() actions.MemberDetails {
-	details := actions.MemberDetails{Name: f.Name, Frequency: f.Frequency, NextPayday: f.NextPayday, FirstDay: f.FirstDay, SecondDay: f.SecondDay}
+	details := actions.MemberDetails{
+		Name: f.Name, Frequency: f.Frequency, NextPayday: f.NextPayday, FirstDay: f.FirstDay, SecondDay: f.SecondDay,
+		VariablePay: f.VariablePay, PayMatch: f.PayMatch,
+	}
 	if f.TakeHome != nil {
 		cents := actions.Cents(*f.TakeHome)
 		details.TakeHome = &cents
@@ -58,7 +66,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := actions.CreateMember(r, b, form.Details()); err != nil {
+	details := form.Details()
+	details.MatchedBy = &models.CurrentUser(r).ID
+	if _, err := actions.CreateMember(r, b, details); err != nil {
 		return problems.Response(err)
 	}
 
@@ -77,7 +87,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if _, err := actions.UpdateMember(r, member, form.Details()); err != nil {
+	details := form.Details()
+	details.MatchedBy = &user.ID
+	if _, err := actions.UpdateMember(r, member, details); err != nil {
 		return problems.Response(err)
 	}
 

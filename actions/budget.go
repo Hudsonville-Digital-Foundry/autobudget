@@ -23,7 +23,9 @@ type Budget struct {
 	Members []models.Member
 	// Deposits are the members' fixed direct-deposit splits into this budget, in cents, by member
 	// ID. A member without one moves money by hand.
-	Deposits  map[int64]int64
+	Deposits map[int64]int64
+	// Fixed are the members' set amounts toward the shared set-asides, in cents, by member ID.
+	Fixed     map[int64]int64
 	SetAsides []models.SetAside
 	// Cards are the credit cards the account pays off.
 	Cards []models.Card
@@ -101,12 +103,15 @@ func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
 	if err != nil {
 		return Budget{}, err
 	}
-	b := Budget{Household: household, Budget: account, Deposits: map[int64]int64{}, Members: []models.Member{}}
+	b := Budget{Household: household, Budget: account, Deposits: map[int64]int64{}, Fixed: map[int64]int64{}, Members: []models.Member{}}
 	ids := []int64{}
 	for _, deposit := range deposits {
 		ids = append(ids, deposit.MemberID)
 		if deposit.Amount != nil {
 			b.Deposits[deposit.MemberID] = *deposit.Amount
+		}
+		if deposit.Fixed != nil {
+			b.Fixed[deposit.MemberID] = *deposit.Fixed
 		}
 	}
 	if len(ids) > 0 {
@@ -159,7 +164,7 @@ func (b Budget) Input(today date.Date) budget.Input {
 
 	for _, member := range b.Members {
 		input := MemberInput(member)
-		input.Deposit = b.Deposits[member.ID]
+		input.Deposit, input.Fixed = b.Deposits[member.ID], b.Fixed[member.ID]
 		in.Members = append(in.Members, input)
 	}
 	for _, setAside := range b.SetAsides {
@@ -189,9 +194,10 @@ func PlanFor(ctx context.Context, account models.Budget) (Budget, budget.Plan, e
 
 func MemberInput(m models.Member) budget.Member {
 	member := budget.Member{
-		ID:   m.ID,
-		Name: m.Name,
-		Pay:  budget.PaySchedule{Frequency: budget.PayFrequency(m.Frequency), Anchor: m.NextPayday},
+		ID:       m.ID,
+		Name:     m.Name,
+		Pay:      budget.PaySchedule{Frequency: budget.PayFrequency(m.Frequency), Anchor: m.NextPayday},
+		Variable: m.VariablePay,
 	}
 	if m.FirstDay != nil {
 		member.Pay.Days[0] = *m.FirstDay

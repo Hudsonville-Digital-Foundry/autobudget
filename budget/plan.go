@@ -21,6 +21,12 @@ type Member struct {
 	// it: catch-up is only what has to go in on top, and a deposit above the steady amount puts
 	// the account ahead.
 	Deposit Cents
+	// Fixed is a set amount this member's paycheck puts toward the shared set-asides every payday,
+	// or 0 to split them by take-home. The other members split what's left, so a paycheck that
+	// varies doesn't make everyone's transfer swing.
+	Fixed Cents
+	// Variable marks pay that changes from check to check, such as hourly pay.
+	Variable bool
 }
 
 // SetAside is a bill or goal: an amount, and when it's due.
@@ -163,6 +169,9 @@ type Plan struct {
 	// SteadyChanges are the days in the next year the steady transfer drops because a plan or loan
 	// made its last payment.
 	SteadyChanges []SteadyChange `json:"steady_changes"`
+	// CushionHint is a cushion to suggest when someone's pay varies and the cushion is smaller
+	// than one of their steady transfers, or 0.
+	CushionHint Cents `json:"cushion_hint"`
 
 	Paychecks []Paycheck      `json:"paychecks"`
 	Timeline  []Event         `json:"timeline"`
@@ -266,7 +275,7 @@ type MonthTotal struct {
 // shortfall is spread evenly over the paychecks before that date as catch-up.
 func Calculate(in Input) Plan {
 	shares := sharesOf(in)
-	steadies := newSteadies(in, shares)
+	steadies := newSteadies(in)
 	steady := steadies.on(in.Today)
 	cushion := cushionOf(in)
 
@@ -338,6 +347,7 @@ func Calculate(in Input) Plan {
 		}
 	}
 	plan.SteadyChanges = steadyChanges(in, steadies, end)
+	plan.CushionHint = cushionHint(in, steady, cushion)
 	plan.SetAsides = setAsideStates(in, shares)
 	plan.Cards = cardStates(in)
 	plan.Months = months(in.Today, estimated+nowNeeded, upcoming)
@@ -348,7 +358,7 @@ func Calculate(in Input) Plan {
 // Steady is each member's steady transfer per paycheck, for comparing two versions of a budget
 // without running the whole plan.
 func Steady(in Input) map[int64]Cents {
-	return steadyAmounts(in, sharesOf(in), in.Today)
+	return steadyAmounts(in, in.Today)
 }
 
 // DefaultCushion is one month of every recurring set-aside still being paid on today.
@@ -366,20 +376,19 @@ func DefaultCushion(setAsides []SetAside, today date.Date) Cents {
 // steadies works out the steady transfer on any day, which drops after each plan that ends makes
 // its last payment. Days are cached, since every payday asks.
 type steadies struct {
-	in     Input
-	shares map[int64]map[int64]float64
-	cache  map[date.Date]map[int64]Cents
+	in    Input
+	cache map[date.Date]map[int64]Cents
 }
 
-func newSteadies(in Input, shares map[int64]map[int64]float64) *steadies {
-	return &steadies{in: in, shares: shares, cache: map[date.Date]map[int64]Cents{}}
+func newSteadies(in Input) *steadies {
+	return &steadies{in: in, cache: map[date.Date]map[int64]Cents{}}
 }
 
 func (s *steadies) on(day date.Date) map[int64]Cents {
 	if steady, ok := s.cache[day]; ok {
 		return steady
 	}
-	steady := steadyAmounts(s.in, s.shares, day)
+	steady := steadyAmounts(s.in, day)
 	s.cache[day] = steady
 
 	return steady
@@ -447,33 +456,25 @@ func cushionOf(in Input) Cents {
 	return DefaultCushion(in.SetAsides, in.Today)
 }
 
-// sharesOf is each set-aside's split across members, as fractions that add up to 1.
+// sharesOf is each set-aside's split across members, as fractions that add up to 1. A shared
+// set-aside splits the way all of them do today.
 func sharesOf(in Input) map[int64]map[int64]float64 {
-	even := map[int64]float64{}
-	byIncome := map[int64]float64{}
-	var income float64
-	everyoneKnown := true
-	for _, member := range in.Members {
-		even[member.ID] = 1 / float64(len(in.Members))
-		if member.TakeHome <= 0 {
-			everyoneKnown = false
-		}
-		yearly := float64(member.TakeHome) * float64(member.Pay.PerYear())
-		byIncome[member.ID] = yearly
-		income += yearly
+	shared := splitOf(in.Members)
+	var total float64
+	yearly := sharedYearly(in, in.Today)
+	for _, amount := range yearly {
+		total += amount
 	}
-
-	shared := even
-	if everyoneKnown && income > 0 {
-		for id := range byIncome {
-			byIncome[id] /= income
+	if total > 0 {
+		shared = map[int64]float64{}
+		for id, amount := range yearly {
+			shared[id] = amount / total
 		}
-		shared = byIncome
 	}
 
 	shares := map[int64]map[int64]float64{}
 	for _, setAside := range in.SetAsides {
-		if _, ok := even[setAside.MemberID]; ok {
+		if assigned(in, setAside) {
 			shares[setAside.ID] = map[int64]float64{setAside.MemberID: 1}
 		} else {
 			shares[setAside.ID] = shared
@@ -483,15 +484,80 @@ func sharesOf(in Input) map[int64]map[int64]float64 {
 	return shares
 }
 
-func steadyAmounts(in Input, shares map[int64]map[int64]float64, day date.Date) map[int64]Cents {
-	perYear := map[int64]float64{}
-	for _, setAside := range in.SetAsides {
-		if !setAside.ActiveOn(day) {
-			continue
+// splitOf is how members split shared set-asides among themselves: by yearly take-home when
+// everyone's is known, and evenly otherwise.
+func splitOf(members []Member) map[int64]float64 {
+	even := map[int64]float64{}
+	byIncome := map[int64]float64{}
+	var income float64
+	everyoneKnown := true
+	for _, member := range members {
+		even[member.ID] = 1 / float64(len(members))
+		if member.TakeHome <= 0 {
+			everyoneKnown = false
 		}
-		yearly := float64(setAside.Amount) * setAside.Repeat.PerYear()
-		for memberID, share := range shares[setAside.ID] {
-			perYear[memberID] += yearly * share
+		yearly := float64(member.TakeHome) * float64(member.Pay.PerYear())
+		byIncome[member.ID] = yearly
+		income += yearly
+	}
+	if !everyoneKnown || income <= 0 {
+		return even
+	}
+	for id := range byIncome {
+		byIncome[id] /= income
+	}
+
+	return byIncome
+}
+
+// sharedYearly is each member's yearly part of the shared set-asides still paid on day. A member
+// with a fixed amount pays that, up to the whole cost; the rest splits across the others, or across
+// everyone when every member has a fixed amount.
+func sharedYearly(in Input, day date.Date) map[int64]float64 {
+	var total float64
+	for _, setAside := range in.SetAsides {
+		if !assigned(in, setAside) && setAside.ActiveOn(day) {
+			total += float64(setAside.Amount) * setAside.Repeat.PerYear()
+		}
+	}
+
+	yearly := map[int64]float64{}
+	var fixedTotal float64
+	rest := []Member{}
+	for _, member := range in.Members {
+		if member.Fixed > 0 {
+			yearly[member.ID] = float64(member.Fixed) * float64(member.Pay.PerYear())
+			fixedTotal += yearly[member.ID]
+		} else {
+			rest = append(rest, member)
+		}
+	}
+	if fixedTotal > total {
+		for id := range yearly {
+			yearly[id] *= total / fixedTotal
+		}
+		fixedTotal = total
+	}
+	if len(rest) == 0 {
+		rest = in.Members
+	}
+	for id, share := range splitOf(rest) {
+		yearly[id] += (total - fixedTotal) * share
+	}
+
+	return yearly
+}
+
+// assigned says whether one member pays for a set-aside alone.
+func assigned(in Input, setAside SetAside) bool {
+	return slices.ContainsFunc(in.Members, func(m Member) bool { return m.ID == setAside.MemberID })
+}
+
+func steadyAmounts(in Input, day date.Date) map[int64]Cents {
+	perYear := sharedYearly(in, day)
+	for _, setAside := range in.SetAsides {
+		if assigned(in, setAside) && setAside.ActiveOn(day) {
+			perYear[setAside.MemberID] += float64(setAside.Amount) * setAside.Repeat.PerYear()
 		}
 	}
 

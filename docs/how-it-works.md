@@ -23,6 +23,20 @@ Claude can set one up from the plan's schedule, typed in or read from a screensh
 
 Each member of the household has a pay schedule: every week, every two weeks, twice a month (two days of the month, with "last day" allowed), or once a month. A payday that falls on a weekend moves to the Friday before for twice-a-month and monthly schedules. Weekly and every-two-weeks schedules count from the next payday.
 
+## Paychecks that vary
+
+Hourly pay changes from check to check. Mark a paycheck as varying in Settings and Autobudget learns what its checks come to:
+
+- From bank sync: give the text its deposits show on the bank statement, such as the employer's name. Autobudget looks for money coming in with that text in your own synced accounts, now and after each sync. A paycheck split across accounts lands as several deposits on one day, and those add up to one check.
+- From a check-in: the payday check-in asks what the latest check came to. A check someone enters wins over the bank's for the same payday.
+
+Settings shows the range over the last six months (low, typical, high) and, once there are three checks, a safe take-home: a check about four in five beat. Planning on it keeps the split from asking more of a lean check than it can cover, and one click sets it. Everyone in the household sees the amounts, and nothing changes until someone saves.
+
+Two more things keep a varying paycheck steady:
+
+- **A fixed bills amount.** On a budget, give that paycheck a fixed amount toward the shared bills. It puts in the same amount every payday, whatever it comes to, and the other paychecks cover the rest. Bills assigned to that member alone still come on top.
+- **A cushion.** When the cushion is smaller than one of that paycheck's steady transfers, the home page suggests one at least that big, so a short week doesn't touch a bill.
+
 ## Budgets
 
 A household can run more than one account this way, such as the bills account, a house escrow account, or one person's own money. Each is a budget with its own set-asides, cushion, and check-ins. The paychecks belong to the household, and each budget lists the ones that pay into it; a shared set-aside splits only across those. A budget marked "only I can see it" is private to the login that made it. The household always keeps one budget everyone can see.
@@ -40,7 +54,8 @@ A budget can pay off credit cards in full by autopay, for example a rewards card
 Each set-aside costs a fixed amount per year: the amount times how often it comes due (a weekly bill 52 times, a bill every 6 months twice). The yearly cost is divided across paychecks:
 
 - A set-aside assigned to one member is paid from that member's checks only.
-- A shared set-aside splits by take-home pay when every member's take-home pay is known, and evenly otherwise.
+- A paycheck with a fixed bills amount puts that amount toward the shared set-asides, up to their whole cost.
+- The rest of the shared set-asides splits across the other paychecks by take-home pay when every one's take-home pay is known, and evenly otherwise.
 - Each member's share is divided by their paychecks per year (52, 26, 24, or 12).
 
 That is the steady transfer: what each member moves every payday once the account is caught up. A one-time goal adds nothing to the steady transfer; it's saved as catch-up over the paydays before it.

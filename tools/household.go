@@ -11,22 +11,27 @@ import (
 )
 
 var memberProperties = map[string]any{
-	"name":        text,
-	"frequency":   map[string]any{"type": "string", "enum": actions.Frequencies, "description": "How often they're paid. biweekly is every two weeks; semimonthly is twice a month."},
-	"next_payday": with(day, map[string]any{"description": "Their next payday."}),
-	"first_day":   map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "Semimonthly only: the first day of the month they're paid, such as 1 or 15."},
-	"second_day":  map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "Semimonthly only: the second day, 31 for the last day of the month."},
-	"take_home":   with(money, map[string]any{"description": "One paycheck after taxes. When everyone's is known, shared bills split by income; 0 clears it."}),
+	"name":         text,
+	"frequency":    map[string]any{"type": "string", "enum": actions.Frequencies, "description": "How often they're paid. biweekly is every two weeks; semimonthly is twice a month."},
+	"next_payday":  with(day, map[string]any{"description": "Their next payday."}),
+	"first_day":    map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "Semimonthly only: the first day of the month they're paid, such as 1 or 15."},
+	"second_day":   map[string]any{"type": "integer", "minimum": 1, "maximum": 31, "description": "Semimonthly only: the second day, 31 for the last day of the month."},
+	"take_home":    with(money, map[string]any{"description": "One paycheck after taxes. When everyone's is known, shared bills split by income; 0 clears it. For pay that varies, use a safe low check, such as the safe amount from members_pay_history."}),
+	"variable_pay": map[string]any{"type": "boolean", "description": "Pay changes from check to check, such as hourly pay. The app then learns the range of its checks and suggests a safe take-home and cushion."},
+	"pay_match": map[string]any{"type": "string", "description": "Text in the bank description of this paycheck's deposits, such as the employer's name. " +
+		"Autobudget looks for it in the calling person's bank sync and records each check. Empty stops matching."},
 }
 
 // memberInput is a member's fields as a model sends them, any of which may be left out.
 type memberInput struct {
-	Name       *string          `json:"name"`
-	Frequency  *string          `json:"frequency"`
-	NextPayday *date.Date       `json:"next_payday"`
-	FirstDay   *int             `json:"first_day"`
-	SecondDay  *int             `json:"second_day"`
-	TakeHome   *numeric.Decimal `json:"take_home"`
+	Name        *string          `json:"name"`
+	Frequency   *string          `json:"frequency"`
+	NextPayday  *date.Date       `json:"next_payday"`
+	FirstDay    *int             `json:"first_day"`
+	SecondDay   *int             `json:"second_day"`
+	TakeHome    *numeric.Decimal `json:"take_home"`
+	VariablePay *bool            `json:"variable_pay"`
+	PayMatch    *string          `json:"pay_match"`
 }
 
 func (in memberInput) apply(d actions.MemberDetails) actions.MemberDetails {
@@ -48,6 +53,12 @@ func (in memberInput) apply(d actions.MemberDetails) actions.MemberDetails {
 	if in.TakeHome != nil {
 		cents := actions.Cents(*in.TakeHome)
 		d.TakeHome = &cents
+	}
+	if in.VariablePay != nil {
+		d.VariablePay = *in.VariablePay
+	}
+	if in.PayMatch != nil {
+		d.PayMatch = in.PayMatch
 	}
 
 	return d
@@ -71,8 +82,15 @@ func householdTools() []Tool {
 		},
 		{
 			Name: "members_update", Title: "Change a pay schedule",
-			Description: "Change a member's pay schedule, next payday, or take-home pay. Send only the fields to change.",
+			Description: "Change a member's pay schedule, next payday, take-home pay, or whether their pay varies and how its deposits read at the bank. Send only the fields to change.",
 			Schema:      object(with(memberProperties, map[string]any{"member_id": id}), "member_id"), Effect: Write, Household: true, Run: updateMemberTool,
+		},
+		{
+			Name: "members_pay_history", Title: "Show what a paycheck has come to",
+			Description: "For a paycheck that varies: each check in the last six months, from bank sync or entered at a check-in, and " +
+				"its range (low, typical, high) with a safe take-home to plan on, a check most beat. Suggest setting take_home to the " +
+				"safe amount with members_update, a fixed bills amount with budgets_update, or a cushion with cushion_update, and confirm first.",
+			Schema: object(map[string]any{"member_id": id}, "member_id"), Effect: Read, Household: true, Run: payHistoryTool,
 		},
 		{
 			Name: "members_archive", Title: "Remove a paycheck",
@@ -120,6 +138,17 @@ func listMembersTool(ctx context.Context, call Call) (any, error) {
 	for _, member := range members {
 		row := memberRow(member)
 		row["budgets"] = funds[member.ID]
+		if member.VariablePay {
+			today, err := actions.HouseholdToday(ctx, call.User.HouseholdID)
+			if err != nil {
+				return nil, err
+			}
+			r, err := actions.PayRangeOf(ctx, member, today)
+			if err != nil {
+				return nil, err
+			}
+			row["pay_range"] = rangeRow(r)
+		}
 		rows = append(rows, row)
 	}
 
@@ -129,13 +158,48 @@ func listMembersTool(ctx context.Context, call Call) (any, error) {
 func memberRow(m models.Member) map[string]any {
 	row := map[string]any{
 		"id": m.ID, "name": m.Name, "frequency": m.Frequency, "next_payday": m.NextPayday,
-		"first_day": m.FirstDay, "second_day": m.SecondDay, "take_home": nil,
+		"first_day": m.FirstDay, "second_day": m.SecondDay, "take_home": nil, "variable_pay": m.VariablePay, "pay_match": m.PayMatch,
 	}
 	if m.TakeHome != nil {
 		row["take_home"] = dollars(*m.TakeHome)
 	}
 
 	return row
+}
+
+func payHistoryTool(ctx context.Context, call Call) (any, error) {
+	input, err := Input[struct {
+		MemberID int64 `json:"member_id"`
+	}](call)
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := actions.FindMember(ctx, call.User.HouseholdID, input.MemberID)
+	if err != nil {
+		return nil, actions.ErrNotFound
+	}
+	today, err := actions.HouseholdToday(ctx, call.User.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	r, err := actions.PayRangeOf(ctx, member, today)
+	if err != nil {
+		return nil, err
+	}
+
+	checks := []map[string]any{}
+	for _, record := range r.Records {
+		checks = append(checks, map[string]any{"paid_on": record.PaidOn, "amount": dollars(record.Amount), "from": record.Source})
+	}
+
+	return map[string]any{"member": memberRow(member), "range": rangeRow(r), "checks": checks}, nil
+}
+
+func rangeRow(r actions.PayRange) map[string]any {
+	return map[string]any{
+		"checks": r.Count, "low": dollars(r.Low), "typical": dollars(r.Typical), "high": dollars(r.High), "safe_take_home": depositSplit(r.Safe),
+	}
 }
 
 func createMemberTool(ctx context.Context, call Call) (any, error) {
@@ -148,7 +212,9 @@ func createMemberTool(ctx context.Context, call Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	member, err := actions.CreateMember(ctx, b, input.apply(actions.MemberDetails{}))
+	details := input.apply(actions.MemberDetails{})
+	details.MatchedBy = &call.User.ID
+	member, err := actions.CreateMember(ctx, b, details)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +236,11 @@ func updateMemberTool(ctx context.Context, call Call) (any, error) {
 		return nil, actions.ErrNotFound
 	}
 
-	member, err = actions.UpdateMember(ctx, member, input.apply(actions.MemberDetailsOf(member)))
+	details := input.apply(actions.MemberDetailsOf(member))
+	if input.PayMatch != nil {
+		details.MatchedBy = &call.User.ID
+	}
+	member, err = actions.UpdateMember(ctx, member, details)
 	if err != nil {
 		return nil, err
 	}

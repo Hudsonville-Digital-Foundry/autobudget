@@ -64,10 +64,13 @@ func (b Budget) Private() bool { return b.OwnerUserID != nil }
 // Deposit is a paycheck that funds a budget. Amount is the fixed direct-deposit split it sends
 // there each payday, in cents, or nil when the transfer is made by hand.
 type Deposit struct {
-	ID        int64     `json:"id"`
-	BudgetID  int64     `json:"budget_id"`
-	MemberID  int64     `json:"member_id"`
-	Amount    *int64    `json:"amount"`
+	ID       int64  `json:"id"`
+	BudgetID int64  `json:"budget_id"`
+	MemberID int64  `json:"member_id"`
+	Amount   *int64 `json:"amount"`
+	// Fixed is a set amount the paycheck puts toward the budget's shared set-asides each payday,
+	// in cents, or nil to split them by take-home.
+	Fixed     *int64    `json:"fixed"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -152,10 +155,16 @@ type Member struct {
 	FirstDay    *int      `json:"first_day"`
 	SecondDay   *int      `json:"second_day"`
 	// TakeHome is one paycheck after taxes, in cents.
-	TakeHome   *int64     `json:"take_home"`
-	ArchivedAt *time.Time `json:"archived_at"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	TakeHome *int64 `json:"take_home"`
+	// VariablePay marks pay that changes from check to check, such as hourly pay.
+	VariablePay bool `json:"variable_pay"`
+	// PayMatch is text in the bank description of this paycheck's deposits, such as the
+	// employer's name, looked for in PayMatchUserID's bank transactions.
+	PayMatch       *string    `json:"pay_match"`
+	PayMatchUserID *int64     `json:"pay_match_user_id"`
+	ArchivedAt     *time.Time `json:"archived_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 const (
@@ -212,6 +221,24 @@ type CheckIn struct {
 }
 
 func (CheckIn) TableName() string { return "check_ins" }
+
+const (
+	PayFromBank   = "bank"
+	PayFromPerson = "person"
+)
+
+// PayRecord is what one of a member's paychecks came to, in cents, from bank sync or from someone
+// entering it at a check-in. One a person entered wins over the bank's for the same day.
+type PayRecord struct {
+	ID        int64     `json:"id"`
+	MemberID  int64     `json:"member_id"`
+	PaidOn    date.Date `json:"paid_on"`
+	Amount    int64     `json:"amount"`
+	Source    string    `json:"source"`
+	UserID    *int64    `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
 
 // BankConnection is a login's SimpleFIN access. Only that login sees its accounts.
 type BankConnection struct {

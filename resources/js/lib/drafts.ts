@@ -10,6 +10,10 @@ export interface MemberDraft {
     first_day: string;
     second_day: string;
     take_home: string;
+    /** Pay that changes from check to check. */
+    variable_pay?: boolean;
+    /** How the paycheck's deposits read on a bank statement. */
+    pay_match?: string;
 }
 
 export interface SetAsideDraft {
@@ -42,6 +46,8 @@ export function memberDraft(member: Member): MemberDraft {
         first_day: member.first_day ? String(member.first_day) : '1',
         second_day: member.second_day ? String(member.second_day) : '15',
         take_home: amountField(member.take_home),
+        variable_pay: member.variable_pay,
+        pay_match: member.pay_match ?? '',
     };
 }
 
@@ -57,6 +63,8 @@ export function memberPayload(draft: MemberDraft) {
         first_day: semimonthly ? Number(draft.first_day) : null,
         second_day: semimonthly ? Number(draft.second_day) : null,
         take_home: blankToNull(draft.take_home),
+        variable_pay: draft.variable_pay ?? false,
+        pay_match: blankToNull(draft.pay_match ?? ''),
     };
 }
 

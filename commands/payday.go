@@ -33,3 +33,10 @@ func SendPaydayEmails(ctx context.Context) error {
 
 	return err
 }
+
+// ArchiveEndedPlans is the tick's function: it archives bills whose last payment has passed.
+func ArchiveEndedPlans(ctx context.Context) error {
+	_, err := actions.ArchiveEndedSetAsides(ctx)
+
+	return err
+}

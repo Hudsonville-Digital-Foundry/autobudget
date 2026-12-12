@@ -196,7 +196,7 @@ func TestCushion(t *testing.T) {
 		{ID: 2, Name: "Car insurance", Amount: 61200, Repeat: Repeat{Every: 6, Unit: Month, Anchor: day("2027-03-03")}},
 		{ID: 3, Name: "Trip", Amount: 50000, Repeat: Repeat{Unit: Once, Anchor: day("2027-06-01")}},
 	}
-	if got := DefaultCushion(setAsides); got != 130200 {
+	if got := DefaultCushion(setAsides, day("2027-01-04")); got != 130200 {
 		t.Errorf("DefaultCushion() = %d, want one month of recurring set-asides, 130200", got)
 	}
 

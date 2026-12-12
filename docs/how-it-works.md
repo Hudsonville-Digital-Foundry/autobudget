@@ -8,6 +8,17 @@ Everything the account pays for is a set-aside. A set-aside is either a bill (re
 
 A bill whose amount changes, such as electric, is marked as varying. Enter a typical or high month; the cushion absorbs the difference.
 
+## Plans that end
+
+A payment plan or loan, such as an Affirm or Klarna plan, ends. Give its bill an end: after so many more payments, or on the date of the last one. If the last payment is different, like a plan of $209.65 a month that ends with $89.05, enter that too.
+
+- The projection places only the real payments, with the last one at its own amount, so catch-up follows the schedule.
+- The bill counts in the steady transfer through its last due date. Paydays after that leave it out, so the transfer drops once the plan is paid off. The home page says when the next drop comes, and the Forecast lists each one.
+- After the last payment, the bill archives itself within a few hours, along with its pay-later loan on the Debts page.
+- Bills and goals shows how many payments are left and what they add up to.
+
+Claude can set one up from the plan's schedule, typed in or read from a screenshot, with the `setasides_from_schedule` tool. It shows what it would save first and saves once you confirm.
+
 ## Paychecks
 
 Each member of the household has a pay schedule: every week, every two weeks, twice a month (two days of the month, with "last day" allowed), or once a month. A payday that falls on a weekend moves to the Friday before for twice-a-month and monthly schedules. Weekly and every-two-weeks schedules count from the next payday.

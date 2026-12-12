@@ -34,7 +34,10 @@ type LoanDetails struct {
 	StartedOn  *date.Date
 	MaturesOn  *date.Date
 	// SetAsideID is the bill that pays it; nil or 0 for none.
-	SetAsideID    *int64
+	SetAsideID *int64
+	// MemberID is the member whose paychecks it's taken from before they're deposited, such as a
+	// 401(k) loan; Payment is then per paycheck. Nil or 0 when the account pays it.
+	MemberID      *int64
 	BankAccountID *int64
 	Notes         *string
 }
@@ -53,7 +56,18 @@ func (d LoanDetails) Check(b Budget) error {
 		return &Problem{"balance", "Enter zero or more."}
 	}
 	if d.Payment <= 0 {
+		if d.fromPaycheck() {
+			return &Problem{"payment", "Enter what comes out of each paycheck."}
+		}
 		return &Problem{"payment", "Enter the monthly payment."}
+	}
+	if d.fromPaycheck() {
+		if !slices.ContainsFunc(b.Members, func(m models.Member) bool { return m.ID == *d.MemberID }) {
+			return &Problem{"member_id", "Choose a paycheck that pays into this budget."}
+		}
+		if d.SetAsideID != nil && *d.SetAsideID != 0 {
+			return &Problem{"set_aside_id", "A loan taken out of a paycheck doesn't need a bill."}
+		}
 	}
 	if d.DueDay != nil && (*d.DueDay < 1 || *d.DueDay > budget.LastDay) {
 		return &Problem{"due_day", "Pick a day between 1 and 31."}
@@ -69,25 +83,46 @@ func (d LoanDetails) Check(b Budget) error {
 	return nil
 }
 
+func (d LoanDetails) fromPaycheck() bool { return d.MemberID != nil && *d.MemberID != 0 }
+
+// withBillPayment fills in a missing payment from the bill that pays the loan, so a pay-later plan
+// can be added from its bill alone.
+func (d LoanDetails) withBillPayment(b Budget) LoanDetails {
+	if d.Payment > 0 || d.SetAsideID == nil {
+		return d
+	}
+	for _, s := range b.SetAsides {
+		if s.ID == *d.SetAsideID {
+			d.Payment = s.Amount
+		}
+	}
+
+	return d
+}
+
 func (d LoanDetails) values() db.Values {
 	return db.Values{
 		"name": strings.TrimSpace(d.Name), "kind": d.Kind, "servicer": blankNil(d.Servicer), "rate": d.Rate, "balance": d.Balance,
 		"payment": d.Payment, "due_day": d.DueDay, "term_months": d.TermMonths, "started_on": d.StartedOn, "matures_on": d.MaturesOn,
-		"set_aside_id": zeroNil(d.SetAsideID), "bank_account_id": zeroNil(d.BankAccountID), "notes": blankNil(d.Notes),
+		"set_aside_id": zeroNil(d.SetAsideID), "member_id": zeroNil(d.MemberID), "bank_account_id": zeroNil(d.BankAccountID), "notes": blankNil(d.Notes),
 	}
 }
 
 func LoanDetailsOf(l models.Loan) LoanDetails {
 	return LoanDetails{
 		Name: l.Name, Kind: l.Kind, Servicer: l.Servicer, Rate: l.Rate, Balance: l.Balance, Payment: l.Payment, DueDay: l.DueDay,
-		TermMonths: l.TermMonths, StartedOn: l.StartedOn, MaturesOn: l.MaturesOn, SetAsideID: l.SetAsideID,
+		TermMonths: l.TermMonths, StartedOn: l.StartedOn, MaturesOn: l.MaturesOn, SetAsideID: l.SetAsideID, MemberID: l.MemberID,
 		BankAccountID: l.BankAccountID, Notes: l.Notes,
 	}
 }
 
 // CreateLoan adds a loan to a budget. With addBill, it also adds a monthly bill for the payment,
-// due on the loan's due day, and links the two.
+// due on the loan's due day and ending when the loan matures, and links the two.
 func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails, addBill bool) (models.Loan, error) {
+	d = d.withBillPayment(b)
+	if addBill && d.fromPaycheck() {
+		addBill = false
+	}
 	if err := d.Check(b); err != nil {
 		return models.Loan{}, err
 	}
@@ -103,7 +138,7 @@ func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails,
 		if addBill {
 			bill, err := CreateSetAside(ctx, b, SetAsideDetails{
 				Name: d.Name, Kind: models.Bill, Amount: d.Payment, Every: 1, Unit: string(budget.Month),
-				NextDue: nextDay(b.Today(ctx), *d.DueDay),
+				NextDue: nextDay(b.Today(ctx), *d.DueDay), EndsOn: d.MaturesOn,
 			})
 			if err != nil {
 				return err
@@ -127,9 +162,10 @@ func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails,
 	return model.Find[models.Loan](ctx, id)
 }
 
-// UpdateLoan changes a loan. When the payment changes and a monthly bill pays it, the bill
-// changes with it.
+// UpdateLoan changes a loan. When the payment or the date it matures changes and a monthly bill
+// pays it, the bill changes with it.
 func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan, d LoanDetails) (models.Loan, error) {
+	d = d.withBillPayment(b)
 	if err := d.Check(b); err != nil {
 		return l, err
 	}
@@ -143,7 +179,17 @@ func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan,
 		if _, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, values); err != nil {
 			return err
 		}
-		if d.Payment == l.Payment || d.SetAsideID == nil || *d.SetAsideID == 0 {
+		if d.SetAsideID == nil || *d.SetAsideID == 0 {
+			return nil
+		}
+		if d.MaturesOn != nil && !sameDay(d.MaturesOn, l.MaturesOn) {
+			_, err := db.Table("set_asides").WhereEq("id", *d.SetAsideID).Where("unit", "!=", string(budget.Once)).
+				Update(ctx, db.Values{"ends_on": *d.MaturesOn, "updated_at": date.Now(ctx)})
+			if err != nil {
+				return err
+			}
+		}
+		if d.Payment == l.Payment {
 			return nil
 		}
 		_, err := db.Table("set_asides").WhereEq("id", *d.SetAsideID).WhereEq("unit", string(budget.Month)).WhereEq("every", 1).
@@ -156,6 +202,10 @@ func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan,
 	}
 
 	return model.Find[models.Loan](ctx, l.ID)
+}
+
+func sameDay(a, b *date.Date) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // ArchiveLoan takes a paid-off or refinanced loan off the list. Its bill stays until someone
@@ -250,17 +300,32 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 	}
 	for _, l := range loans {
 		balance := l.Balance
-		if owed, ok := bank[ptrOr(l.BankAccountID)]; ok {
+		owed, linked := bank[ptrOr(l.BankAccountID)]
+		if linked {
 			balance = owed
 		}
 		term := 0
 		if l.TermMonths != nil {
 			term = *l.TermMonths
 		}
-		in.Debts = append(in.Debts, budget.Debt{
+		debt := budget.Debt{
 			ID: l.ID, Kind: l.Kind, Name: l.Name, Balance: balance, Rate: budget.Rate(l.Rate), Payment: l.Payment,
 			Benchmark: rates.For(l.Kind, band, term, latest),
-		})
+		}
+		if bill, ok := billOf(b, l); ok {
+			if payments, left, last, ends := SetAsideInput(bill).Remaining(in.Today); ends {
+				debt.EndsOn, debt.PaymentsLeft = &last, payments
+				// A pay-later plan charges no interest, so what's left on its schedule is what's owed.
+				if l.Kind == budget.DebtPayLater && !linked {
+					debt.Balance = left
+				}
+			}
+		}
+		if member, ok := paycheckOf(b, l); ok {
+			debt.FromPaycheck = true
+			debt.Payment = l.Payment * int64(MemberInput(member).Pay.PerYear()) / 12
+		}
+		in.Debts = append(in.Debts, debt)
 	}
 	for _, c := range b.Cards {
 		if !c.CarriesBalance {
@@ -281,6 +346,26 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 	return Debts{
 		Loans: loans, Report: budget.Debts(in), Band: band, Extra: in.Extra, Cards: rates.CardAverage(latest), Notice: Notice, Bank: bank,
 	}, nil
+}
+
+func billOf(b Budget, l models.Loan) (models.SetAside, bool) {
+	for _, s := range b.SetAsides {
+		if l.SetAsideID != nil && s.ID == *l.SetAsideID {
+			return s, true
+		}
+	}
+
+	return models.SetAside{}, false
+}
+
+func paycheckOf(b Budget, l models.Loan) (models.Member, bool) {
+	for _, m := range b.Members {
+		if l.MemberID != nil && m.ID == *l.MemberID {
+			return m, true
+		}
+	}
+
+	return models.Member{}, false
 }
 
 // linkedBalances are what the linked bank accounts say is owed, by account ID. Banks report what
@@ -368,4 +453,27 @@ func RatesDue(ctx context.Context) (bool, error) {
 	}
 
 	return date.Now(ctx).Sub(last.UpdatedAt) > 7*24*time.Hour, nil
+}
+
+// AddPayLaterLoan lists a pay-later plan's bill under debts as a 0% pay_later loan, whose balance
+// and payments left come from the bill's schedule. A loan that already pays the bill is kept, and
+// added reports false.
+func AddPayLaterLoan(ctx context.Context, user *models.User, b Budget, bill models.SetAside, servicer string) (models.Loan, bool, error) {
+	loan, err := model.Query[models.Loan]().WhereEq("set_aside_id", bill.ID).WhereNull("archived_at").First(ctx)
+	if err == nil {
+		return loan, false, nil
+	}
+	if !db.IsNotFound(err) {
+		return loan, false, err
+	}
+
+	b.SetAsides = append(b.SetAsides, bill)
+	_, left, _, _ := SetAsideInput(bill).Remaining(b.Today(ctx))
+	d := LoanDetails{Name: bill.Name, Kind: budget.DebtPayLater, Balance: left, Payment: bill.Amount, SetAsideID: &bill.ID, MaturesOn: bill.EndsOn}
+	if servicer != "" {
+		d.Servicer = &servicer
+	}
+	loan, err = CreateLoan(ctx, user, b, d, false)
+
+	return loan, err == nil, err
 }

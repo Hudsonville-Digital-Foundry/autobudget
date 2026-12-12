@@ -1,17 +1,21 @@
 import { PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { money, monthName } from '@/lib/format';
+import { money, monthName, shortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { MonthTotal, Paycheck } from '@/types';
+import type { MonthTotal, Paycheck, SteadyChange } from '@/types';
 
 export default function Forecast({
     months,
     cushion,
     paychecks,
+    steady,
+    changes = [],
 }: {
     months: MonthTotal[];
     cushion: number;
     paychecks: Paycheck[];
+    steady: number;
+    changes?: SteadyChange[];
 }) {
     const highest = Math.max(1, ...months.map((month) => month.end), cushion);
     const catchUp = paychecks.filter((paycheck) => paycheck.catch_up > 0);
@@ -54,6 +58,26 @@ export default function Forecast({
                     ))}
                 </ul>
             </Panel>
+            {changes.length > 0 && (
+                <Panel
+                    title="Plans ending"
+                    description={`Payment plans and loans with a last payment. Each one that finishes lowers the steady transfer, ${money(steady)} a payday today.`}
+                    className="mt-6"
+                >
+                    <ul className="divide-y">
+                        {changes.map((change) => (
+                            <li key={change.on} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 text-sm">
+                                <span className="w-28 text-muted-foreground">From {shortDate(change.on)}</span>
+                                <span className="min-w-0 flex-1">{change.ending.join(', ')} paid off</span>
+                                <span className="text-right tabular-nums">
+                                    {money(change.to)} a payday
+                                    <span className="block text-xs text-success">{money(change.to - change.from)}</span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
             {catchUp.length > 0 && (
                 <Panel
                     title="Catch-up"

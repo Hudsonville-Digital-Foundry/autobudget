@@ -60,6 +60,11 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                                         {money(setAside.amount)} {repeatLabel(setAside.every, setAside.unit)}
                                         {state?.next_due && `, next ${shortDate(state.next_due)}`}
                                     </span>
+                                    {state?.last_due && (
+                                        <span className="block text-sm text-muted-foreground">
+                                            {endNote(state, setAside)}
+                                        </span>
+                                    )}
                                     {(setAside.variable || setAside.card_id || setAside.member_id) && (
                                         <span className="mt-1 flex flex-wrap gap-1">
                                             {setAside.variable && <Badge>Varies</Badge>}
@@ -220,6 +225,15 @@ function SetAsideDialog({
             )}
         </Dialog>
     );
+}
+
+/** How much of a payment plan is left, or that it's done. */
+function endNote(state: SetAsideState, setAside: SetAside): string {
+    if (state.ended || !state.last_due) return 'Paid off. It leaves the list shortly.';
+    const last = setAside.final_amount ? ` (the last one ${money(setAside.final_amount)})` : '';
+    const count = state.payments_left === 1 ? '1 payment left' : `${state.payments_left} payments left`;
+
+    return `${count}${last}, ${money(state.left)} in all, ending ${shortDate(state.last_due)}`;
 }
 
 const dayLabel = (day: number) => (day >= 31 ? 'the last day' : `day ${day}`);

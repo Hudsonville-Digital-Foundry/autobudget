@@ -35,6 +35,48 @@ type SetAside struct {
 	CardID int64
 	// Since is when saving for a one-time goal began, for its "should have now".
 	Since date.Date
+	// FinalAmount is a last payment that differs from the rest, such as a pay-later plan's smaller
+	// last installment, or 0 when it's the same.
+	FinalAmount Cents
+}
+
+// AmountOn is what comes due on a due date: Amount, or FinalAmount on the last one.
+func (s SetAside) AmountOn(day date.Date) Cents {
+	if s.FinalAmount > 0 {
+		if last, ok := s.Repeat.Last(); ok && s.Repeat.Unit != Once && day == last {
+			return s.FinalAmount
+		}
+	}
+
+	return s.Amount
+}
+
+// Remaining is what's left of a set-aside that ends: the payments due from today on, what they
+// add up to, and the last due date. It's false for one that repeats for good.
+func (s SetAside) Remaining(today date.Date) (int, Cents, date.Date, bool) {
+	last, ok := s.Repeat.Last()
+	if !ok || s.Repeat.Unit == Once {
+		return 0, 0, date.Date{}, false
+	}
+
+	payments, left := 0, Cents(0)
+	for _, due := range s.Repeat.Dues(today.AddDays(-1), last) {
+		payments++
+		left += s.AmountOn(due)
+	}
+
+	return payments, left, last, true
+}
+
+// ActiveOn says whether a payday on this day still saves toward it: a set-aside that ends stops
+// counting in the steady transfer after its last due date.
+func (s SetAside) ActiveOn(day date.Date) bool {
+	if s.Repeat.Unit == Once {
+		return true
+	}
+	last, ok := s.Repeat.Last()
+
+	return !ok || !day.After(last)
 }
 
 // Input is everything a plan needs.
@@ -96,6 +138,9 @@ type Plan struct {
 	// SplitChanges are the deposit splits that no longer match their steady amount: raise or lower
 	// each to Steady at the employer, and catch-up stops being needed for it.
 	SplitChanges []SplitChange `json:"split_changes"`
+	// SteadyChanges are the days in the next year the steady transfer drops because a plan or loan
+	// made its last payment.
+	SteadyChanges []SteadyChange `json:"steady_changes"`
 
 	Paychecks []Paycheck      `json:"paychecks"`
 	Timeline  []Event         `json:"timeline"`
@@ -123,6 +168,17 @@ type SplitChange struct {
 	Name     string `json:"name"`
 	Split    Cents  `json:"split"`
 	Steady   Cents  `json:"steady"`
+}
+
+// SteadyChange is a drop in the steady transfer once set-asides that end are paid off.
+type SteadyChange struct {
+	// On is the first day without them, the day after their last payment.
+	On     date.Date `json:"on"`
+	Ending []string  `json:"ending"`
+	// From and To are the steady total before and after, and ByMember each member's new amount.
+	From     Cents           `json:"from"`
+	To       Cents           `json:"to"`
+	ByMember map[int64]Cents `json:"by_member"`
 }
 
 // Paycheck is one payday in the plan.
@@ -165,6 +221,12 @@ type SetAsideState struct {
 	NextDue     *date.Date      `json:"next_due"`
 	// ShouldHave is what should already be saved toward the next due date.
 	ShouldHave Cents `json:"should_have"`
+	// For one that ends: LastDue is its final due date, PaymentsLeft and Left the payments and
+	// money still to go from today, and Ended says the last one has passed.
+	LastDue      *date.Date `json:"last_due"`
+	PaymentsLeft int        `json:"payments_left"`
+	Left         Cents      `json:"left"`
+	Ended        bool       `json:"ended"`
 }
 
 // MonthTotal is the projected balance through one calendar month.
@@ -182,13 +244,17 @@ type MonthTotal struct {
 // shortfall is spread evenly over the paychecks before that date as catch-up.
 func Calculate(in Input) Plan {
 	shares := sharesOf(in)
-	steady := steadyAmounts(in, shares)
-	base := baseAmounts(in.Members, steady)
+	steadies := newSteadies(in, shares)
+	steady := steadies.on(in.Today)
 	cushion := cushionOf(in)
 
 	end := in.Today.AddDays(horizonDays)
-	estimated, upcoming := events(in, end)
+	estimated, upcoming := events(in, end, steadies)
 	paydays := paydayIndexes(upcoming)
+	base := map[int]Cents{}
+	for _, i := range paydays {
+		base[i] = steadies.base(upcoming[i].ID, upcoming[i].Date)
+	}
 
 	nowNeeded, extras := catchUp(upcoming, paydays, base, estimated, cushion)
 
@@ -213,9 +279,9 @@ func Calculate(in Input) Plan {
 		switch event.Kind {
 		case PaydayEvent:
 			catchUp := extras[i]
-			event.Amount = base[event.ID] + catchUp
+			event.Amount = base[i] + catchUp
 			plan.Paychecks = append(plan.Paychecks, Paycheck{
-				MemberID: event.ID, Date: event.Date, Steady: steady[event.ID], Deposit: deposit(in.Members, event.ID),
+				MemberID: event.ID, Date: event.Date, Steady: steadies.on(event.Date)[event.ID], Deposit: deposit(in.Members, event.ID),
 				CatchUp: catchUp, Amount: event.Amount,
 			})
 			balance += event.Amount
@@ -241,7 +307,7 @@ func Calculate(in Input) Plan {
 		plan.Status = OnTrack
 	}
 
-	plan.Transfers = transfers(in.Members, plan.Paychecks, steady)
+	plan.Transfers = transfers(in.Members, plan.Paychecks)
 	plan.SplitChanges = []SplitChange{}
 	for _, member := range in.Members {
 		plan.DepositTotal += member.Deposit
@@ -249,6 +315,7 @@ func Calculate(in Input) Plan {
 			plan.SplitChanges = append(plan.SplitChanges, SplitChange{MemberID: member.ID, Name: member.Name, Split: member.Deposit, Steady: steady[member.ID]})
 		}
 	}
+	plan.SteadyChanges = steadyChanges(in, steadies, end)
 	plan.SetAsides = setAsideStates(in, shares)
 	plan.Cards = cardStates(in)
 	plan.Months = months(in.Today, estimated+nowNeeded, upcoming)
@@ -259,31 +326,85 @@ func Calculate(in Input) Plan {
 // Steady is each member's steady transfer per paycheck, for comparing two versions of a budget
 // without running the whole plan.
 func Steady(in Input) map[int64]Cents {
-	return steadyAmounts(in, sharesOf(in))
+	return steadyAmounts(in, sharesOf(in), in.Today)
 }
 
-// DefaultCushion is one month of every recurring set-aside.
-func DefaultCushion(setAsides []SetAside) Cents {
+// DefaultCushion is one month of every recurring set-aside still being paid on today.
+func DefaultCushion(setAsides []SetAside, today date.Date) Cents {
 	var yearly float64
 	for _, setAside := range setAsides {
-		yearly += float64(setAside.Amount) * setAside.Repeat.PerYear()
+		if setAside.ActiveOn(today) {
+			yearly += float64(setAside.Amount) * setAside.Repeat.PerYear()
+		}
 	}
 
 	return Cents(math.Round(yearly / 12))
 }
 
-// baseAmounts is what lands each payday before any catch-up: the deposit split where there is one,
-// otherwise the steady transfer.
-func baseAmounts(members []Member, steady map[int64]Cents) map[int64]Cents {
-	base := map[int64]Cents{}
-	for _, member := range members {
-		base[member.ID] = steady[member.ID]
-		if member.Deposit > 0 {
-			base[member.ID] = member.Deposit
-		}
+// steadies works out the steady transfer on any day, which drops after each plan that ends makes
+// its last payment. Days are cached, since every payday asks.
+type steadies struct {
+	in     Input
+	shares map[int64]map[int64]float64
+	cache  map[date.Date]map[int64]Cents
+}
+
+func newSteadies(in Input, shares map[int64]map[int64]float64) *steadies {
+	return &steadies{in: in, shares: shares, cache: map[date.Date]map[int64]Cents{}}
+}
+
+func (s *steadies) on(day date.Date) map[int64]Cents {
+	if steady, ok := s.cache[day]; ok {
+		return steady
+	}
+	steady := steadyAmounts(s.in, s.shares, day)
+	s.cache[day] = steady
+
+	return steady
+}
+
+// base is what lands on a member's payday before any catch-up: the deposit split where there is
+// one, otherwise the steady transfer for that day.
+func (s *steadies) base(memberID int64, day date.Date) Cents {
+	if amount := deposit(s.in.Members, memberID); amount > 0 {
+		return amount
 	}
 
-	return base
+	return s.on(day)[memberID]
+}
+
+// steadyChanges lists each day before end when set-asides that end drop out of the steady
+// transfer.
+func steadyChanges(in Input, steadies *steadies, end date.Date) []SteadyChange {
+	ending := map[date.Date][]string{}
+	for _, setAside := range in.SetAsides {
+		if setAside.Repeat.Unit == Once {
+			continue
+		}
+		last, ok := setAside.Repeat.Last()
+		if !ok || last.Before(in.Today) || !last.Before(end) {
+			continue
+		}
+		ending[last] = append(ending[last], setAside.Name)
+	}
+
+	changes := []SteadyChange{}
+	for last, names := range ending {
+		before, after := steadies.on(last), steadies.on(last.AddDays(1))
+		change := SteadyChange{On: last.AddDays(1), Ending: names, ByMember: map[int64]Cents{}}
+		for _, member := range in.Members {
+			change.From += before[member.ID]
+			change.To += after[member.ID]
+			change.ByMember[member.ID] = after[member.ID]
+		}
+		if change.From != change.To {
+			slices.Sort(change.Ending)
+			changes = append(changes, change)
+		}
+	}
+	slices.SortFunc(changes, func(a, b SteadyChange) int { return cmp.Compare(a.On.String(), b.On.String()) })
+
+	return changes
 }
 
 func deposit(members []Member, id int64) Cents {
@@ -301,7 +422,7 @@ func cushionOf(in Input) Cents {
 		return max(*in.Cushion, 0)
 	}
 
-	return DefaultCushion(in.SetAsides)
+	return DefaultCushion(in.SetAsides, in.Today)
 }
 
 // sharesOf is each set-aside's split across members, as fractions that add up to 1.
@@ -340,9 +461,12 @@ func sharesOf(in Input) map[int64]map[int64]float64 {
 	return shares
 }
 
-func steadyAmounts(in Input, shares map[int64]map[int64]float64) map[int64]Cents {
+func steadyAmounts(in Input, shares map[int64]map[int64]float64, day date.Date) map[int64]Cents {
 	perYear := map[int64]float64{}
 	for _, setAside := range in.SetAsides {
+		if !setAside.ActiveOn(day) {
+			continue
+		}
 		yearly := float64(setAside.Amount) * setAside.Repeat.PerYear()
 		for memberID, share := range shares[setAside.ID] {
 			perYear[memberID] += yearly * share
@@ -360,7 +484,7 @@ func steadyAmounts(in Input, shares map[int64]map[int64]float64) map[int64]Cents
 // events returns the balance estimated for the start of today, and every payday and due date
 // from today to end. Paydays and bills between the last balance and today are assumed to have
 // happened as planned. On one day, the paycheck lands before the bills come out.
-func events(in Input, end date.Date) (Cents, []Event) {
+func events(in Input, end date.Date, steadies *steadies) (Cents, []Event) {
 	all := []Event{}
 	for _, member := range in.Members {
 		for _, day := range member.Pay.Paydays(in.BalanceOn, end) {
@@ -373,7 +497,7 @@ func events(in Input, end date.Date) (Cents, []Event) {
 			continue
 		}
 		for _, day := range setAside.Repeat.Dues(in.BalanceOn, end) {
-			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: setAside.Amount, ID: setAside.ID})
+			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: setAside.AmountOn(day), ID: setAside.ID})
 		}
 	}
 	slices.SortStableFunc(all, func(a, b Event) int {
@@ -389,7 +513,6 @@ func events(in Input, end date.Date) (Cents, []Event) {
 		return cmp.Compare(a.ID, b.ID)
 	})
 
-	base := baseAmounts(in.Members, Steady(in))
 	balance := in.Balance
 	upcoming := []Event{}
 	for _, event := range all {
@@ -398,7 +521,7 @@ func events(in Input, end date.Date) (Cents, []Event) {
 			continue
 		}
 		if event.Kind == PaydayEvent {
-			balance += base[event.ID]
+			balance += steadies.base(event.ID, event.Date)
 		} else {
 			balance -= event.Amount
 		}
@@ -426,7 +549,7 @@ func paydayIndexes(upcoming []Event) []int {
 // running worst shortfall is how much catch-up must have gone in by then. Each payday then carries
 // the smallest even amount that meets every deadline still ahead of it, so a shortfall is spread
 // over the paychecks before its due date.
-func catchUp(upcoming []Event, paydays []int, base map[int64]Cents, start, cushion Cents) (Cents, map[int]Cents) {
+func catchUp(upcoming []Event, paydays []int, base map[int]Cents, start, cushion Cents) (Cents, map[int]Cents) {
 	type deadline struct {
 		index int
 		need  Cents
@@ -438,7 +561,7 @@ func catchUp(upcoming []Event, paydays []int, base map[int64]Cents, start, cushi
 	deadlines := []deadline{}
 	for i, event := range upcoming {
 		if event.Kind == PaydayEvent {
-			balance += base[event.ID]
+			balance += base[i]
 			seen++
 		} else {
 			balance -= event.Amount
@@ -504,10 +627,10 @@ func coveredThrough(upcoming []Event, balance Cents) *date.Date {
 	return covered
 }
 
-func transfers(members []Member, paychecks []Paycheck, steady map[int64]Cents) []Transfer {
+func transfers(members []Member, paychecks []Paycheck) []Transfer {
 	next := []Transfer{}
 	for _, member := range members {
-		transfer := Transfer{MemberID: member.ID, Name: member.Name, Steady: steady[member.ID], Deposit: member.Deposit}
+		transfer := Transfer{MemberID: member.ID, Name: member.Name, Deposit: member.Deposit}
 		found := false
 		for _, paycheck := range paychecks {
 			if paycheck.MemberID != member.ID {
@@ -515,7 +638,7 @@ func transfers(members []Member, paychecks []Paycheck, steady map[int64]Cents) [
 			}
 			if !found {
 				found = true
-				transfer.Payday, transfer.Amount = paycheck.Date, paycheck.Amount
+				transfer.Payday, transfer.Amount, transfer.Steady = paycheck.Date, paycheck.Amount, paycheck.Steady
 			}
 			if paycheck.CatchUp == 0 {
 				break
@@ -534,7 +657,14 @@ func setAsideStates(in Input, shares map[int64]map[int64]float64) []SetAsideStat
 	states := []SetAsideState{}
 	for _, setAside := range in.SetAsides {
 		yearly := float64(setAside.Amount) * setAside.Repeat.PerYear()
+		if !setAside.ActiveOn(in.Today) {
+			yearly = 0
+		}
 		state := SetAsideState{ID: setAside.ID, Monthly: Cents(math.Round(yearly / 12)), PerPaycheck: map[int64]Cents{}}
+		if payments, left, last, ok := setAside.Remaining(in.Today); ok {
+			state.LastDue, state.PaymentsLeft, state.Left = &last, payments, left
+			state.Ended = last.Before(in.Today)
+		}
 		for _, member := range in.Members {
 			if share := shares[setAside.ID][member.ID]; share > 0 {
 				state.PerPaycheck[member.ID] = ceil(yearly * share / float64(member.Pay.PerYear()))
@@ -566,7 +696,7 @@ func shouldHave(setAside SetAside, today, next date.Date) Cents {
 	total := start.DaysUntil(next)
 	elapsed := min(max(start.DaysUntil(today), 0), total)
 
-	return Cents(math.Round(float64(setAside.Amount) * float64(elapsed) / float64(total)))
+	return Cents(math.Round(float64(setAside.AmountOn(next)) * float64(elapsed) / float64(total)))
 }
 
 func months(today date.Date, start Cents, upcoming []Event) []MonthTotal {

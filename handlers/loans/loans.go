@@ -29,6 +29,7 @@ type Form struct {
 	StartedOn     *date.Date      `json:"started_on"`
 	MaturesOn     *date.Date      `json:"matures_on"`
 	SetAsideID    *int64          `json:"set_aside_id"`
+	MemberID      *int64          `json:"member_id"`
 	BankAccountID *int64          `json:"bank_account_id"`
 	Notes         *string         `json:"notes"`
 	AddBill       bool            `json:"add_bill"`
@@ -52,7 +53,7 @@ func (f Form) Details() actions.LoanDetails {
 	return actions.LoanDetails{
 		Name: f.Name, Kind: f.Kind, Servicer: f.Servicer, Rate: actions.Rate(f.Rate), Balance: actions.Cents(f.Balance),
 		Payment: actions.Cents(f.Payment), DueDay: f.DueDay, TermMonths: f.TermMonths, StartedOn: f.StartedOn, MaturesOn: f.MaturesOn,
-		SetAsideID: f.SetAsideID, BankAccountID: f.BankAccountID, Notes: f.Notes,
+		SetAsideID: f.SetAsideID, MemberID: f.MemberID, BankAccountID: f.BankAccountID, Notes: f.Notes,
 	}
 }
 

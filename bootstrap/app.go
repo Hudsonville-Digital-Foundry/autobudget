@@ -56,8 +56,8 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		// A self-hosted Autobudget is one process, so payday emails and bank sync run from the server
-		// itself.
+		// A self-hosted Autobudget is one process, so payday emails, bank sync, and archiving finished
+		// plans run from the server itself.
 		Ticks: []laravel.Tick{{
 			Name:   "payday-emails",
 			Every:  10 * time.Minute,
@@ -76,6 +76,12 @@ func Options() laravel.Options {
 			Jitter: 30 * time.Minute,
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.RefreshDueRates,
+		}, {
+			Name:   "end-plans",
+			Every:  6 * time.Hour,
+			Jitter: 30 * time.Minute,
+			When:   func(host laravel.Host) bool { return host.IsServer() },
+			Run:    commands.ArchiveEndedPlans,
 		}},
 		// The first Autobudget's database, read once by import:old-app.
 		Configure: func(cfg *config.Config, env *config.Env) {

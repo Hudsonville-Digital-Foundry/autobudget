@@ -220,6 +220,12 @@ func SetAsideInput(s models.SetAside) budget.SetAside {
 	if s.CardID != nil {
 		setAside.CardID = *s.CardID
 	}
+	if s.EndsOn != nil {
+		setAside.Repeat.Until = *s.EndsOn
+	}
+	if s.FinalAmount != nil {
+		setAside.FinalAmount = *s.FinalAmount
+	}
 
 	return setAside
 }

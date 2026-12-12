@@ -26,8 +26,8 @@ func budgetTools() []Tool {
 		},
 		{
 			Name: "budget_forecast", Title: "Budget forecast",
-			Description: "The bills account a year ahead: each month's lowest and ending balance if every transfer is made, and every planned " +
-				"paycheck transfer with its catch-up. Use it for longer-range questions and reports.",
+			Description: "The bills account a year ahead: each month's lowest and ending balance if every transfer is made, every planned " +
+				"paycheck transfer with its steady part and catch-up, and the days the steady transfer drops as payment plans end. Use it for longer-range questions and reports.",
 			Schema: object(map[string]any{}), Effect: Read, Run: forecastTool,
 		},
 		{
@@ -105,6 +105,7 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 	}
 
 	status := map[string]any{
+		"steady_drops":      steadyDrops(plan),
 		"split_changes":     advice,
 		"cards":             cards,
 		"status":            plan.Status,
@@ -137,11 +138,25 @@ func forecastTool(ctx context.Context, call Call) (any, error) {
 	paychecks := []map[string]any{}
 	for _, paycheck := range plan.Paychecks {
 		paychecks = append(paychecks, map[string]any{
-			"member_id": paycheck.MemberID, "date": paycheck.Date, "amount": dollars(paycheck.Amount), "catch_up": dollars(paycheck.CatchUp),
+			"member_id": paycheck.MemberID, "date": paycheck.Date, "amount": dollars(paycheck.Amount), "steady": dollars(paycheck.Steady),
+			"catch_up": dollars(paycheck.CatchUp),
 		})
 	}
 
-	return map[string]any{"cushion": dollars(plan.Cushion), "months": months, "paychecks": paychecks}, nil
+	return map[string]any{"cushion": dollars(plan.Cushion), "months": months, "paychecks": paychecks, "steady_drops": steadyDrops(plan)}, nil
+}
+
+// steadyDrops are the days the steady transfer drops in the next year, as payment plans and loans
+// with an end make their last payment.
+func steadyDrops(plan budget.Plan) []map[string]any {
+	drops := []map[string]any{}
+	for _, change := range plan.SteadyChanges {
+		drops = append(drops, map[string]any{
+			"from_day": change.On, "paid_off": change.Ending, "steady_before": dollars(change.From), "steady_after": dollars(change.To),
+		})
+	}
+
+	return drops
 }
 
 func historyTool(ctx context.Context, call Call) (any, error) {

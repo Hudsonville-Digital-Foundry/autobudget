@@ -140,6 +140,9 @@ type Repeat struct {
 	Every  int
 	Unit   Unit
 	Anchor date.Date
+	// Until is the last day it can come due, for a payment plan or loan that ends. Zero repeats for
+	// good.
+	Until date.Date
 }
 
 // PerYear is how many times a year the set-aside comes due, as a fraction. Weekly bills count 52
@@ -162,6 +165,9 @@ func (r Repeat) PerYear() float64 {
 // Dues lists the due dates after `after`, up to and including `through`.
 func (r Repeat) Dues(after, through date.Date) []date.Date {
 	dues := []date.Date{}
+	if r.Unit != Once && !r.Until.IsZero() && r.Until.Before(through) {
+		through = r.Until
+	}
 	if r.Unit == Once {
 		if r.Anchor.After(after) && !r.Anchor.After(through) {
 			dues = append(dues, r.Anchor)
@@ -201,6 +207,29 @@ func (r Repeat) Previous(day date.Date) (date.Date, bool) {
 	return r.nth(n), true
 }
 
+// Last is the final due date of a repeat that ends, and false for one that repeats for good. A
+// Once set-aside's last date is its only one.
+func (r Repeat) Last() (date.Date, bool) {
+	if r.Unit == Once {
+		return r.Anchor, true
+	}
+	if r.Until.IsZero() || r.Until.Before(r.Anchor) {
+		return date.Date{}, false
+	}
+
+	return r.nth(r.indexOnOrBefore(r.Until)), true
+}
+
+// NthDue is the date of the n-th payment counting the anchor as the first, for a plan that ends
+// after n payments.
+func (r Repeat) NthDue(n int) date.Date {
+	if r.Unit == Once {
+		return r.Anchor
+	}
+
+	return r.nth(max(n, 1) - 1)
+}
+
 // Validate reports a repeat the math can't use.
 func (r Repeat) Validate() error {
 	switch r.Unit {
@@ -213,6 +242,9 @@ func (r Repeat) Validate() error {
 	}
 	if r.Anchor.IsZero() {
 		return fmt.Errorf("a set-aside needs a due date")
+	}
+	if r.Unit != Once && !r.Until.IsZero() && r.Until.Before(r.Anchor) {
+		return fmt.Errorf("the last payment can't come before the next one")
 	}
 
 	return nil

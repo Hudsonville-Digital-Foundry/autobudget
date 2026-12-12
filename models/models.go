@@ -116,7 +116,10 @@ type Loan struct {
 	StartedOn  *date.Date `json:"started_on"`
 	MaturesOn  *date.Date `json:"matures_on"`
 	// SetAsideID is the bill that pays it, when there is one.
-	SetAsideID    *int64     `json:"set_aside_id"`
+	SetAsideID *int64 `json:"set_aside_id"`
+	// MemberID is the member whose paychecks it's taken from before they're deposited, such as a
+	// 401(k) loan; Payment is then per paycheck, and no bill pays it.
+	MemberID      *int64     `json:"member_id"`
 	BankAccountID *int64     `json:"bank_account_id"`
 	Notes         *string    `json:"notes"`
 	ArchivedAt    *time.Time `json:"archived_at"`
@@ -171,11 +174,15 @@ type SetAside struct {
 	// MemberID pays for it alone; nil shares it across everyone's paychecks.
 	MemberID *int64 `json:"member_id"`
 	// CardID is the card it's charged to; nil when the account pays it directly.
-	CardID     *int64     `json:"card_id"`
-	Notes      *string    `json:"notes"`
-	ArchivedAt *time.Time `json:"archived_at"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	CardID *int64 `json:"card_id"`
+	// EndsOn is the last day it can come due, for a payment plan or loan that ends, and
+	// FinalAmount a last payment that differs from Amount. Once past, it's archived.
+	EndsOn      *date.Date `json:"ends_on"`
+	FinalAmount *int64     `json:"final_amount"`
+	Notes       *string    `json:"notes"`
+	ArchivedAt  *time.Time `json:"archived_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
 func (SetAside) TableName() string { return "set_asides" }

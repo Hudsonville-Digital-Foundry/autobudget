@@ -27,7 +27,12 @@ type Form struct {
 	Variable bool            `json:"variable"`
 	MemberID *int64          `json:"member_id"`
 	CardID   *int64          `json:"card_id"`
-	Notes    *string         `json:"notes"`
+	// EndsOn or PaymentsLeft ends a payment plan or loan; FinalAmount is its last payment when that
+	// differs.
+	EndsOn       *date.Date       `json:"ends_on"`
+	PaymentsLeft *int             `json:"payments_left"`
+	FinalAmount  *numeric.Decimal `json:"final_amount"`
+	Notes        *string          `json:"notes"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -38,15 +43,26 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Every, rule.Min(0), rule.Max(520)),
 		rule.Field(&f.Unit, rule.Required, rule.In(actions.Units...)),
 		rule.Field(&f.NextDue, rule.Required),
+		rule.Field(&f.PaymentsLeft, rule.Between(1, 520)),
+		rule.Field(&f.FinalAmount, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(10_000_000)),
 		rule.Field(&f.Notes, rule.Max(5000)),
 	)
 }
 
 func (f Form) Details() actions.SetAsideDetails {
-	return actions.SetAsideDetails{
+	d := actions.SetAsideDetails{
 		Name: f.Name, Kind: f.Kind, Amount: actions.Cents(f.Amount), Every: f.Every, Unit: f.Unit, NextDue: f.NextDue,
-		Variable: f.Variable, MemberID: f.MemberID, CardID: f.CardID, Notes: f.Notes,
+		Variable: f.Variable, MemberID: f.MemberID, CardID: f.CardID, EndsOn: f.EndsOn, Notes: f.Notes,
 	}
+	if f.PaymentsLeft != nil {
+		d.EndAfter(*f.PaymentsLeft)
+	}
+	if f.FinalAmount != nil {
+		final := actions.Cents(*f.FinalAmount)
+		d.FinalAmount = &final
+	}
+
+	return d
 }
 
 func Index(r *web.Request) *web.Response {

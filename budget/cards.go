@@ -68,7 +68,7 @@ func cardPayments(in Input, end date.Date) []Event {
 			for _, charged := range setAside.Repeat.Dues(in.BalanceOn.AddDays(-statementLookback), end) {
 				paid := card.PaymentFor(charged)
 				if paid.After(in.BalanceOn) && !paid.After(end) {
-					byDate[paid] += setAside.Amount
+					byDate[paid] += setAside.AmountOn(charged)
 				}
 			}
 		}
@@ -102,10 +102,10 @@ func cardStates(in Input) []CardState {
 			}
 			for _, charged := range setAside.Repeat.Dues(previous.AddDays(-statementLookback), closes) {
 				if charged.After(previous) {
-					state.Statement += setAside.Amount
+					state.Statement += setAside.AmountOn(charged)
 				}
 				if card.PaymentFor(charged) == state.PaymentOn {
-					state.Payment += setAside.Amount
+					state.Payment += setAside.AmountOn(charged)
 				}
 			}
 		}

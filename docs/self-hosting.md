@@ -81,7 +81,7 @@ What comes across:
 | Savings goals | A goal for what's left, due on the payday when the old per-paycheck amount would have reached it. Finished goals are left out. |
 | Buffer | The cushion. One month of bills stays automatic; other amounts are fixed. |
 
-Paused and draft bills, payment history, and the round-up setting are left out. The old app never stored the account balance, so check in once afterward or link the account in Bank sync. Running the import again skips anything the budget already has by name.
+Paused and draft bills, bills with no amount, payment history, and the round-up setting are left out. The old app never stored the account balance, so check in once afterward or link the account in Bank sync. Running the import again skips anything the budget already has by name.
 
 ## Behind a reverse proxy
 

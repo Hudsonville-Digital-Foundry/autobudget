@@ -7,11 +7,10 @@ Thanks for helping. Autobudget is a [Laravel for Go](https://laravel.com/go) app
 Issues are turned off. Send a pull request instead, written by you or your agent:
 
 - **A bug:** a failing test that shows it is the best report, with the fix if you have one. Say what you did, what you expected, and what happened, plus your version and how you run it.
-- **An idea:** a small change, or a draft pull request that says what you were trying to get done.
+- **A small idea:** a pull request that makes the change and says what you were trying to get done.
+- **A large idea:** start a [discussion](https://github.com/Hudsonville-Digital-Foundry/autobudget/discussions) first, so we can talk it through before anyone writes it.
 
 If a number looks wrong, a failing test in `budget/` with the set-asides, pay schedules, and balance that produce it (made up is fine) is the fastest route to a fix. Autobudget stays small on purpose: no categories and no transaction tracking in the core, so ideas that keep it simple have the best chance.
-
-For anything large, open a draft pull request early with a short description, so we can talk before you build all of it.
 
 ## Pull requests
 

@@ -9,6 +9,7 @@ import (
 
 	"autobudget/actions"
 	"autobudget/handlers/problems"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -23,7 +24,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Settings/Banks", inertia.Props{"connections": connections, "budgets": budgets})
+	return inertia.Render("Settings/Banks", live.Page(models.CurrentUser(r), inertia.Props{"connections": connections, "budgets": budgets}))
 }
 
 // Form is the setup token a person makes at SimpleFIN.

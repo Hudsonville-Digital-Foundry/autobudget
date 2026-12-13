@@ -149,8 +149,8 @@ export default function Start({ today }: { today: string }) {
                     <CardContent className="space-y-5 text-center">
                         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Bills that pay themselves</h1>
                         <p className="mx-auto max-w-md text-muted-foreground">
-                            Keep a separate account for bills. Tell Autobudget when you get paid and what you owe, and
-                            it works out one number: how much to move there each payday so every bill is covered, even
+                            Keep a separate account for bills. Tell Autobudget when you get paid and what's due, and it
+                            works out one number: how much to transfer there each payday so every bill is covered, even
                             the ones that only come twice a year.
                         </p>
                         <p className="text-sm text-muted-foreground">Four short screens. About five minutes.</p>

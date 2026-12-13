@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"autobudget/budget"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -126,6 +127,7 @@ func CreateMember(ctx context.Context, b Budget, d MemberDetails) (models.Member
 	if err != nil {
 		return member, err
 	}
+	live.HouseholdWide(ctx, member.HouseholdID, "added "+member.Name+"'s paycheck")
 
 	return member, LearnPay(ctx, member)
 }
@@ -159,6 +161,9 @@ func UpdateMember(ctx context.Context, m models.Member, d MemberDetails) (models
 	}
 
 	member, err := model.Find[models.Member](ctx, m.ID)
+	if err == nil {
+		live.HouseholdWide(ctx, member.HouseholdID, "updated "+member.Name+"'s paycheck")
+	}
 	if err != nil || sameMatch {
 		return member, err
 	}
@@ -199,9 +204,12 @@ func ArchiveMember(ctx context.Context, m models.Member) error {
 		if _, err := db.Table("deposits").WhereEq("member_id", m.ID).Delete(ctx); err != nil {
 			return err
 		}
-		_, err := db.Table("members").WhereEq("id", m.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
+		if _, err := db.Table("members").WhereEq("id", m.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now}); err != nil {
+			return err
+		}
+		live.HouseholdWide(ctx, m.HouseholdID, "removed "+m.Name+"'s paycheck")
 
-		return err
+		return nil
 	})
 }
 
@@ -232,7 +240,16 @@ func recordCheckIn(ctx context.Context, b Budget, userID, bankAccountID *int64, 
 		checkIn.Transfer += transfer.Amount
 	}
 
-	return checkIn, plan, model.Create(ctx, &checkIn)
+	if err := model.Create(ctx, &checkIn); err != nil {
+		return checkIn, plan, err
+	}
+	heard := "checked in on " + b.Budget.Name
+	if bankAccountID != nil {
+		heard = ""
+	}
+	live.Changed(ctx, b.Budget, heard)
+
+	return checkIn, plan, nil
 }
 
 // FirstBudgetName names the budget every household starts with.
@@ -318,8 +335,12 @@ func CreateLogin(ctx context.Context, householdID int64, name, email, password s
 	}
 
 	user := models.User{HouseholdID: householdID, Name: strings.TrimSpace(name), Email: strings.ToLower(strings.TrimSpace(email)), Password: hashed}
+	if err := model.Create(ctx, &user); err != nil {
+		return user, err
+	}
+	live.HouseholdWide(ctx, householdID, "added a login for "+live.FirstName(user.Name))
 
-	return user, model.Create(ctx, &user)
+	return user, nil
 }
 
 // RemoveLogin stops someone signing in. Nobody can remove themselves, so a household always keeps
@@ -336,7 +357,12 @@ func RemoveLogin(ctx context.Context, current *models.User, user models.User) er
 			return err
 		}
 
-		return model.Delete(ctx, &user)
+		if err := model.Delete(ctx, &user); err != nil {
+			return err
+		}
+		live.HouseholdWide(ctx, user.HouseholdID, "")
+
+		return nil
 	})
 }
 

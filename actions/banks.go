@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"autobudget/live"
 	"autobudget/models"
 	"autobudget/simplefin"
 )
@@ -131,9 +132,12 @@ func DisconnectBank(ctx context.Context, connection models.BankConnection) error
 		if _, err := db.Table("bank_accounts").WhereEq("bank_connection_id", connection.ID).Delete(ctx); err != nil {
 			return err
 		}
-		_, err := db.Table("bank_connections").WhereEq("id", connection.ID).Delete(ctx)
+		if _, err := db.Table("bank_connections").WhereEq("id", connection.ID).Delete(ctx); err != nil {
+			return err
+		}
+		live.HouseholdWide(ctx, connection.HouseholdID, "")
 
-		return err
+		return nil
 	})
 }
 
@@ -405,6 +409,11 @@ func ShareBankAccount(ctx context.Context, user *models.User, account models.Ban
 	}
 	account.Shared = shared
 	_, err := db.Table("bank_accounts").WhereEq("id", account.ID).Update(ctx, db.Values{"shared": shared, "updated_at": date.Now(ctx)})
+	if err == nil && shared {
+		live.HouseholdWide(ctx, user.HouseholdID, "shared the "+account.Name+" account")
+	} else if err == nil {
+		live.HouseholdWide(ctx, user.HouseholdID, "")
+	}
 
 	return account, err
 }
@@ -430,8 +439,12 @@ func LinkBankAccount(ctx context.Context, user *models.User, account models.Bank
 
 		return err
 	})
-	if err != nil || budgetID == nil {
+	if err != nil {
 		return account, err
+	}
+	live.HouseholdWide(ctx, user.HouseholdID, "")
+	if budgetID == nil {
+		return account, nil
 	}
 
 	return account, checkInFromBank(ctx, account)

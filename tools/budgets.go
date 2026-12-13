@@ -16,7 +16,7 @@ var budgetProperties = map[string]any{
 		"description": "Every paycheck that pays into this budget. Replaces the list, so send them all.",
 		"items": object(map[string]any{
 			"member_id": map[string]any{"type": "integer", "description": "The paycheck, from members_list."},
-			"amount":    with(money, map[string]any{"description": "The fixed direct-deposit split this paycheck sends to the account. Leave it out when they move money by hand."}),
+			"amount":    with(money, map[string]any{"description": "The fixed direct-deposit split this paycheck sends to the account. Leave it out when they transfer money by hand."}),
 			"fixed": with(money, map[string]any{"description": "A set amount this paycheck puts toward the shared bills every payday, whatever it comes to; " +
 				"the other paychecks cover the rest. Useful when pay varies. Leave it out to split by take-home."}),
 		}, "member_id"),

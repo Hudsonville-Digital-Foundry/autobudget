@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strconv"
 
+	"go.laravel.com/auth"
+
 	"autobudget/actions"
 	"autobudget/models"
 )
@@ -91,6 +93,8 @@ func Run(ctx context.Context, user *models.User, name string, arguments jsontext
 		return nil, &Error{Kind: KindUnknownTool, Message: name}
 	}
 
+	// Actions read the signed-in person from the context, such as to tell the household who changed something...
+	ctx = auth.WithUser(ctx, user)
 	call := Call{User: user, Arguments: arguments}
 	if !tool.Household {
 		account, err := budgetOf(ctx, call)

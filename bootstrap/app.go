@@ -17,6 +17,7 @@ import (
 	"autobudget/database/migrations"
 	"autobudget/database/schema"
 	"autobudget/database/seeders"
+	"autobudget/live"
 	"autobudget/mailers"
 	"autobudget/mcp"
 	"autobudget/models"
@@ -52,7 +53,8 @@ func Options() laravel.Options {
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
-		Services: laravel.BuildServices(services.New),
+		Services:  laravel.BuildServices(services.New),
+		Listeners: []laravel.Listener{laravel.Listen(live.Store)},
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
@@ -82,6 +84,11 @@ func Options() laravel.Options {
 			Jitter: 30 * time.Minute,
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.ArchiveEndedPlans,
+		}, {
+			Name:  "live-prune",
+			Every: time.Hour,
+			When:  func(host laravel.Host) bool { return host.IsServer() },
+			Run:   live.Prune,
 		}},
 		// The first Autobudget's database, read once by import:old-app.
 		Configure: func(cfg *config.Config, env *config.Env) {

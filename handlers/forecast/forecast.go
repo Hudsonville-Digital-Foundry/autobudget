@@ -6,6 +6,8 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/handlers/currentbudget"
+	"autobudget/live"
+	"autobudget/models"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -14,11 +16,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Forecast", inertia.Props{
+	return inertia.Render("Forecast", live.Page(models.CurrentUser(r), inertia.Props{
 		"months":    plan.Months,
 		"cushion":   plan.Cushion,
 		"paychecks": plan.Paychecks,
 		"steady":    plan.SteadyTotal,
 		"changes":   plan.SteadyChanges,
-	})
+	}))
 }

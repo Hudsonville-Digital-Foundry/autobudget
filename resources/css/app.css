@@ -19,10 +19,10 @@
 }
 
 /*
- * shadcn/ui theme tokens: a calm teal for money that's handled, amber for catching up.
+ * shadcn/ui theme tokens: a calm teal for money that's handled and for catching up, amber only for a bill that needs money now.
  */
 :root {
-    --radius: 0.5rem;
+    --radius: 0.75rem;
     --theme-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --theme-font-heading: var(--theme-font-sans);
 
@@ -178,6 +178,9 @@
     --animate-page-in: page-in 200ms var(--ease-out-soft) backwards;
     --animate-shimmer: shimmer 1.4s ease-in-out infinite;
     --animate-flash: flash 1.2s var(--ease-out-soft) both;
+    --animate-live: flash 2.5s var(--ease-out-soft) both;
+    --animate-high-five: high-five 420ms var(--ease-out-soft) both;
+    --animate-wave: wave 900ms ease-in-out 200ms 2;
 
     @keyframes fade-in {
         from {
@@ -210,6 +213,20 @@
     @keyframes shimmer {
         50% {
             opacity: 0.5;
+        }
+    }
+    @keyframes high-five {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+    }
+    @keyframes wave {
+        25% {
+            transform: rotate(-14deg);
+        }
+        75% {
+            transform: rotate(14deg);
         }
     }
     @keyframes flash {

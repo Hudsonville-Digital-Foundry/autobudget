@@ -17,7 +17,7 @@ func budgetTools() []Tool {
 		{
 			Name: "budget_status", Title: "Budget status",
 			Description: "A budget's plan today: what each member's paycheck puts into its account on their next payday (amount, the steady " +
-				"amount once catch-up ends, their direct-deposit split if they have one, and what to move by hand on top), the status " +
+				"amount once catch-up ends, their direct-deposit split if they have one, and what to transfer by hand on top), the status " +
 				"(on_track, ahead, or short), how much short or ahead, money needed before the next payday, the estimated balance, the date " +
 				"today's balance covers bills through, the cushion, split_changes (deposit splits that no longer match the steady amount, " +
 				"to raise or lower at the employer), cards (each card's expected statement and next autopay), and every payday and due date in the next 60 days with the expected balance after " +
@@ -291,7 +291,7 @@ func transferList(transfers []budget.Transfer) []map[string]any {
 	return list
 }
 
-// depositSplit is a member's direct-deposit split in dollars, or nil when they move money by hand.
+// depositSplit is a member's direct-deposit split in dollars, or nil when they transfer money by hand.
 func depositSplit(cents int64) any {
 	if cents == 0 {
 		return nil

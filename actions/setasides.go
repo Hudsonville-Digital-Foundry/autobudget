@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"autobudget/budget"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -144,6 +145,7 @@ func CreateSetAside(ctx context.Context, b Budget, d SetAsideDetails) (models.Se
 	if err != nil {
 		return models.SetAside{}, err
 	}
+	live.Changed(ctx, b.Budget, "added "+strings.TrimSpace(d.Name))
 
 	return model.Find[models.SetAside](ctx, id)
 }
@@ -158,6 +160,7 @@ func UpdateSetAside(ctx context.Context, b Budget, s models.SetAside, d SetAside
 	if _, err := db.Table("set_asides").WhereEq("id", s.ID).Update(ctx, values); err != nil {
 		return s, err
 	}
+	live.Changed(ctx, b.Budget, "updated "+strings.TrimSpace(d.Name))
 
 	return model.Find[models.SetAside](ctx, s.ID)
 }
@@ -165,6 +168,9 @@ func UpdateSetAside(ctx context.Context, b Budget, s models.SetAside, d SetAside
 // ArchiveSetAside takes a set-aside out of the plan and keeps it on record.
 func ArchiveSetAside(ctx context.Context, s models.SetAside) error {
 	_, err := db.Table("set_asides").WhereEq("id", s.ID).Update(ctx, db.Values{"archived_at": date.Now(ctx), "updated_at": date.Now(ctx)})
+	if err == nil {
+		changedBudget(ctx, s.BudgetID, "removed "+s.Name)
+	}
 
 	return err
 }

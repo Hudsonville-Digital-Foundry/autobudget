@@ -13,6 +13,7 @@ import (
 	"autobudget/actions"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -71,7 +72,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("SetAsides/Index", inertia.Props{
+	return inertia.Render("SetAsides/Index", live.Page(models.CurrentUser(r), inertia.Props{
 		"set_asides":  b.SetAsides,
 		"states":      plan.SetAsides,
 		"members":     b.Members,
@@ -79,7 +80,7 @@ func Index(r *web.Request) *web.Response {
 		"card_states": plan.Cards,
 		"steady":      plan.SteadyTotal,
 		"today":       b.Today(r),
-	})
+	}))
 }
 
 func Store(r *web.Request) *web.Response {

@@ -15,7 +15,7 @@ import (
 )
 
 // Form is a budget as someone fills it in. A deposit's amount is the paycheck's fixed
-// direct-deposit split into this account in dollars, left empty when they move money by hand.
+// direct-deposit split into this account in dollars, left empty when they transfer money by hand.
 // Fixed is a set amount the paycheck puts toward the shared bills, left empty to split by take-home.
 type Form struct {
 	Name     string        `json:"name"`

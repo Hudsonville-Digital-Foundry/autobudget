@@ -8,6 +8,7 @@ import (
 
 	"autobudget/actions"
 	"autobudget/handlers/currentbudget"
+	"autobudget/live"
 	"autobudget/models"
 	"autobudget/rates"
 )
@@ -55,7 +56,7 @@ func Index(r *web.Request) *web.Response {
 		bands = append(bands, map[string]string{"value": band, "label": rates.BandLabels[band]})
 	}
 
-	return inertia.Render("Debts/Index", inertia.Props{
+	return inertia.Render("Debts/Index", live.Page(models.CurrentUser(r), inertia.Props{
 		"debts":         debts,
 		"cards":         b.Cards,
 		"bills":         bills,
@@ -63,5 +64,5 @@ func Index(r *web.Request) *web.Response {
 		"bank_accounts": accounts,
 		"bands":         bands,
 		"today":         b.Today(r),
-	})
+	}))
 }

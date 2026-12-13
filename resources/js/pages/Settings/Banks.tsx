@@ -143,7 +143,7 @@ export default function Banks({ connections, budgets }: { connections: Connectio
 
                 <Panel
                     title={connections.length ? 'Connect another bank' : 'Connect a bank'}
-                    description="Autobudget reads balances and transactions through SimpleFIN Bridge, which costs about $15 a year. It can only read; it can't move money."
+                    description="Autobudget reads balances and transactions through SimpleFIN Bridge, which costs about $15 a year. It can only read; it can't transfer money."
                 >
                     <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
                         <li>

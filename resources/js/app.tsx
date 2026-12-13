@@ -2,6 +2,8 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import type { ComponentType } from 'react';
 
+import { live } from './lib/live';
+
 type PageModule = { default: ComponentType };
 
 const pages = import.meta.glob<PageModule>('./pages/**/*.tsx');
@@ -20,6 +22,7 @@ void createInertiaApp({
     serverHead: true,
     resolve,
     title: (title) => (title && title !== 'Autobudget 2' ? `${title} · Autobudget 2` : 'Autobudget 2'),
+    live: { transport: live.transport },
     progress: {
         color: 'var(--primary)',
     },

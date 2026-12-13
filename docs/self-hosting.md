@@ -51,7 +51,7 @@ When the app can send email (`MAIL_MAILER` set to `smtp`, as below), the sign-in
 
 ## Payday email
 
-Direct-deposit splits normally do the work, so the payday email is off unless a person turns it on in **Settings**. When it's on, it goes out on the morning of a payday (7 a.m. in the household's time zone) only if that payday needs a hand: money to move yourself, money needed now, or a direct-deposit split to change. The app sends it from its own clock while `serve` runs, so no scheduler or worker is needed. To send it, set:
+Direct-deposit splits normally do the work, so the payday email is off unless a person turns it on in **Settings**. When it's on, it goes out on the morning of a payday (7 a.m. in the household's time zone) only if that payday needs a hand: money to transfer yourself, money needed now, or a direct-deposit split to change. The app sends it from its own clock while `serve` runs, so no scheduler or worker is needed. To send it, set:
 
 | Variable | Example |
 | --- | --- |

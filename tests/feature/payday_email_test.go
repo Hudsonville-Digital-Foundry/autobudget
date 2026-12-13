@@ -35,7 +35,7 @@ func TestPaydayEmailGoesOutOnceOnTheMorningOfPayday(t *testing.T) {
 	}
 	emails.AssertSent(func(m mails.Payday, email *mail.Email) bool {
 		return email.HasTo("sam@autobudget.test") && len(m.Budgets) == 1 && m.Budgets[0].Name == "Bills" &&
-			strings.Contains(email.Text, "Sam: move $") && strings.Contains(email.Subject, "to Bills")
+			strings.Contains(email.Text, "Sam: transfer $") && strings.Contains(email.Subject, "to Bills")
 	})
 	c.AssertDatabaseHas("budgets", db.Values{"household_id": user.HouseholdID, "reminded_on": sam.NextPayday})
 

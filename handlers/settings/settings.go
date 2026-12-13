@@ -11,6 +11,7 @@ import (
 	"autobudget/budget"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/singlesignon"
+	"autobudget/live"
 	"autobudget/models"
 	"autobudget/services"
 )
@@ -61,7 +62,7 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.Render("Settings/Household", inertia.Props{
+	return inertia.Render("Settings/Household", live.Page(models.CurrentUser(r), inertia.Props{
 		"household":       b.Household,
 		"budget":          map[string]any{"id": b.Budget.ID, "name": b.Budget.Name, "private": b.Budget.Private(), "cushion": b.Budget.Cushion, "deposits": deposits},
 		"budgets":         budgets,
@@ -76,7 +77,7 @@ func Show(r *web.Request) *web.Response {
 		"sso":             sso(r, user),
 		"payday_emails":   user.PaydayEmails,
 		"sso_confirmed":   singlesignon.ConfirmedRecently(r),
-	})
+	}))
 }
 
 // sso is the single sign-on provider's name and whether this login is linked, or nil when single

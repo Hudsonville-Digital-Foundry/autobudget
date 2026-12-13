@@ -11,8 +11,10 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/budget"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -49,7 +51,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("CheckIns/Index", inertia.Props{"check_ins": checkIns, "today": b.Today(r), "members": b.Members})
+	return inertia.Render("CheckIns/Index", live.Page(models.CurrentUser(r), inertia.Props{"check_ins": checkIns, "today": b.Today(r), "members": b.Members}))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -77,9 +79,22 @@ func Store(r *web.Request) *web.Response {
 			return problems.Response(err)
 		}
 	}
-	if _, _, err := actions.RecordCheckIn(r, b, &user.ID, actions.Cents(form.Balance), on, form.Note); err != nil {
+	_, plan, err := actions.RecordCheckIn(r, b, &user.ID, actions.Cents(form.Balance), on, form.Note)
+	if err != nil {
 		return problems.Response(err)
 	}
 
-	return web.Back().With("status", "Balance saved.")
+	return web.Back().With("status", savedNote(plan))
+}
+
+// savedNote thanks the person and says in a few words what the new balance means.
+func savedNote(plan budget.Plan) string {
+	switch plan.Status {
+	case budget.Short:
+		return "Balance saved. The next few paychecks carry a little extra to catch up, and it's all planned."
+	case budget.Ahead:
+		return "Balance saved. You're ahead, nice work."
+	default:
+		return "Balance saved. You're on track."
+	}
 }

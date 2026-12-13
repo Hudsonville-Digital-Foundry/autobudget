@@ -9,6 +9,8 @@ import AppLayout from '@/layouts/AppLayout';
 import { blankSetAside, setAsideDraft, setAsidePayload, type SetAsideDraft } from '@/lib/drafts';
 import { money, repeatLabel, shortDate } from '@/lib/format';
 import { postJSON } from '@/lib/http';
+import { useLiveHighlight } from '@/lib/live-highlight';
+import { cn } from '@/lib/utils';
 import type { Card, CardState, Member, SetAside, SetAsideState } from '@/types';
 
 interface Props {
@@ -36,6 +38,7 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
     const stateOf = (id: number) => states.find((state) => state.id === id);
     const bills = set_asides.filter((s) => s.kind === 'bill');
     const goals = set_asides.filter((s) => s.kind === 'goal');
+    const highlight = useLiveHighlight(set_asides, (s) => s.id);
     const memberName = (id: number | null) => members.find((m) => m.id === id)?.name;
 
     const list = (items: SetAside[], empty: string) =>
@@ -52,7 +55,10 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                             <button
                                 type="button"
                                 onClick={() => setEditing({ id: setAside.id, draft: setAsideDraft(setAside) })}
-                                className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left hover:bg-muted/50"
+                                className={cn(
+                                    'flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg py-3 text-left hover:bg-muted/50',
+                                    highlight(setAside),
+                                )}
                             >
                                 <span className="min-w-0 flex-1">
                                     <span className="font-medium">{setAside.name}</span>
@@ -101,7 +107,7 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
         <AppLayout title="Bills and goals">
             <PageHeader
                 title="Bills and goals"
-                description={`Everything this account saves for. Together they take ${money(steady)} each payday.`}
+                description={`Everything this account quietly saves for. Together they take ${money(steady)} each payday.`}
                 actions={
                     <>
                         <Button onClick={() => setEditing({ id: 0, draft: blankSetAside(today) })}>
@@ -117,12 +123,12 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                 }
             />
             <div className="space-y-6">
-                <Panel title="Bills">{list(bills, 'No bills yet.')}</Panel>
+                <Panel title="Bills">{list(bills, 'No bills yet. Add one and Autobudget starts saving for it.')}</Panel>
                 <Panel
                     title="Goals"
                     description="Savings for something coming up, spread over the paydays before it as catch-up."
                 >
-                    {list(goals, 'No goals yet.')}
+                    {list(goals, 'No goals yet. A trip, a gift, a rainy day: add one when you’re ready.')}
                 </Panel>
                 <CardsPanel cards={cards} states={card_states} />
             </div>
@@ -268,14 +274,14 @@ function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
                     const state = states.find((s) => s.id === card.id);
                     return (
                         <li key={card.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                            <span className="min-w-0 flex-1">
+                            <span className="min-w-0 flex-1 basis-48">
                                 <span className="font-medium">{card.name}</span>
                                 <span className="block text-sm text-muted-foreground">
                                     Closes on {dayLabel(card.close_day)}, autopays on {dayLabel(card.due_day)}
                                 </span>
                             </span>
                             {state && (
-                                <span className="text-right text-sm tabular-nums">
+                                <span className="text-sm tabular-nums max-sm:order-last max-sm:w-full sm:text-right">
                                     {money(state.statement)} on the statement closing {shortDate(state.closes_on)}
                                     <span className="block text-xs text-muted-foreground">
                                         Next autopay {money(state.payment)} on {shortDate(state.payment_on)}

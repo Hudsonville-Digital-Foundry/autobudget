@@ -51,14 +51,33 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	suggestions, err := actions.MatchSuggestions(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ruleSuggestions, err := actions.RuleSuggestions(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	claudeKey, err := actions.Claude(r, user.HouseholdID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var claude any
+	if claudeKey != nil {
+		claude = map[string]any{"checked_at": claudeKey.CheckedAt, "last_error": claudeKey.LastError}
+	}
 
 	return inertia.Render("Spending/Index", live.Page(user, inertia.Props{
-		"spending":     spending,
-		"transactions": transactions,
-		"options":      options,
-		"rules":        rules,
-		"connected":    len(connections) > 0,
-		"today":        b.Today(r),
+		"spending":         spending,
+		"transactions":     transactions,
+		"options":          options,
+		"rules":            rules,
+		"suggestions":      suggestions,
+		"rule_suggestions": ruleSuggestions,
+		"claude":           claude,
+		"connected":        len(connections) > 0,
+		"today":            b.Today(r),
 	}))
 }
 

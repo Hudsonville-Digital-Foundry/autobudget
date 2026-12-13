@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"autobudget/actions"
 	"autobudget/commands"
 	"autobudget/database/migrations"
 	"autobudget/database/schema"
@@ -58,8 +59,8 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		// A self-hosted Autobudget is one process, so payday emails, bank sync, and archiving finished
-		// plans run from the server itself.
+		// A self-hosted Autobudget is one process, so payday emails, bank sync, Claude's suggestions, and
+		// archiving finished plans run from the server itself.
 		Ticks: []laravel.Tick{{
 			Name:   "payday-emails",
 			Every:  10 * time.Minute,
@@ -72,6 +73,12 @@ func Options() laravel.Options {
 			Jitter: 10 * time.Minute,
 			When:   func(host laravel.Host) bool { return host.IsServer() },
 			Run:    commands.SyncDueBanks,
+		}, {
+			Name:   "claude-suggestions",
+			Every:  30 * time.Minute,
+			Jitter: 10 * time.Minute,
+			When:   func(host laravel.Host) bool { return host.IsServer() },
+			Run:    actions.SuggestEverywhere,
 		}, {
 			Name:   "rate-refresh",
 			Every:  6 * time.Hour,

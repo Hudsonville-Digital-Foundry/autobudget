@@ -116,6 +116,9 @@ func MatchTransaction(ctx context.Context, user *models.User, t models.BankTrans
 		if _, err := db.Table("transaction_matches").WhereEq("bank_transaction_id", t.ID).Delete(ctx); err != nil {
 			return err
 		}
+		if _, err := db.Table("match_suggestions").WhereEq("bank_transaction_id", t.ID).Delete(ctx); err != nil {
+			return err
+		}
 		for i := range matches {
 			if err := model.Create(ctx, &matches[i]); err != nil {
 				return err
@@ -171,6 +174,9 @@ func SaveMatchRule(ctx context.Context, user *models.User, pattern string, s mod
 	}
 	rule.HouseholdID, rule.UserID, rule.SetAsideID, rule.Pattern = user.HouseholdID, user.ID, s.ID, pattern
 	if err := saveModel(ctx, &rule, rule.ID); err != nil {
+		return rule, err
+	}
+	if _, err := db.Table("rule_suggestions").WhereEq("household_id", user.HouseholdID).WhereEq("pattern", pattern).Delete(ctx); err != nil {
 		return rule, err
 	}
 

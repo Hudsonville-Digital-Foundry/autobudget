@@ -375,3 +375,39 @@ export interface MatchRule {
     set_aside: string;
     budget: string;
 }
+
+/** The household's own Claude API key, as Settings shows it. Amounts are cents. */
+export interface ClaudeKey {
+    model: string;
+    key_hint: string;
+    monthly_limit: number;
+    spent: number;
+    saved_by: string;
+    checked_at: string | null;
+    last_error: string | null;
+}
+
+/** Claude's suggested bill or goal for an unmatched purchase. */
+export interface MatchSuggestion {
+    transaction_id: number;
+    description: string;
+    amount: number;
+    posted_on: string | null;
+    account: string;
+    set_aside_id: number;
+    set_aside: string;
+    budget: string;
+    reason: string | null;
+    rule: string | null;
+}
+
+/** A rule Claude proposes for a purchase people keep matching by hand. */
+export interface RuleSuggestion {
+    id: number;
+    pattern: string;
+    set_aside_id: number;
+    set_aside: string;
+    budget: string;
+    reason: string | null;
+    seen: number;
+}

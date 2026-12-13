@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"autobudget/actions"
+	"autobudget/claude"
 	"autobudget/handlers/problems"
 	"autobudget/live"
 	"autobudget/models"
@@ -24,7 +25,19 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Settings/Banks", live.Page(models.CurrentUser(r), inertia.Props{"connections": connections, "budgets": budgets}))
+	claudeKey, err := actions.Claude(r, user.HouseholdID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var key any
+	if claudeKey != nil {
+		key = claudeKey
+	}
+
+	return inertia.Render("Settings/Banks", live.Page(models.CurrentUser(r), inertia.Props{
+		"connections": connections, "budgets": budgets, "claude": key, "claude_models": claude.Models,
+		"claude_default_limit": actions.DefaultClaudeLimit,
+	}))
 }
 
 // Form is the setup token a person makes at SimpleFIN.

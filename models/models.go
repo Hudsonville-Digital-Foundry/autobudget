@@ -284,8 +284,10 @@ type BankTransaction struct {
 	Amount        int64      `json:"amount"`
 	Description   string     `json:"description"`
 	Pending       bool       `json:"pending"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	// ReviewedAt is when Claude looked at it for a match, so it isn't asked twice.
+	ReviewedAt *time.Time `json:"-"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 // Match says a bank transaction, or part of it, paid for a bill or goal. Amount is what it spent
@@ -345,4 +347,67 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+// ClaudeSetting is a household's own Claude API key, which lets Claude suggest what unmatched bank
+// transactions paid for. Claude only sees the bank accounts its saver can see. MonthlyLimit is
+// the most it spends on Claude in a calendar month, in cents.
+type ClaudeSetting struct {
+	ID           int64                    `json:"id"`
+	HouseholdID  int64                    `json:"household_id"`
+	UserID       int64                    `json:"user_id"`
+	APIKey       *crypt.Encrypted[string] `json:"-" db:"api_key"`
+	Model        string                   `json:"model"`
+	MonthlyLimit int64                    `json:"monthly_limit"`
+	// CheckedAt is when Claude last looked for matches, and LastError what went wrong then.
+	CheckedAt *time.Time `json:"checked_at"`
+	LastError *string    `json:"last_error"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+func (ClaudeSetting) TableName() string { return "claude_settings" }
+
+// ClaudeUsage is one call to the Claude API and what it cost, in millionths of a dollar.
+type ClaudeUsage struct {
+	ID               int64     `json:"id"`
+	HouseholdID      int64     `json:"household_id"`
+	Model            string    `json:"model"`
+	InputTokens      int       `json:"input_tokens"`
+	CacheWriteTokens int       `json:"cache_write_tokens"`
+	CacheReadTokens  int       `json:"cache_read_tokens"`
+	OutputTokens     int       `json:"output_tokens"`
+	CostMicros       int64     `json:"cost_micros"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+func (ClaudeUsage) TableName() string { return "claude_usage" }
+
+// MatchSuggestion is Claude's guess at a bill or goal a transaction paid for, waiting for a person
+// to accept or dismiss it. Several make a split. Rule is text Claude thinks later transactions
+// will repeat, offered as a rule when it's accepted.
+type MatchSuggestion struct {
+	ID                int64     `json:"id"`
+	BankTransactionID int64     `json:"bank_transaction_id"`
+	SetAsideID        int64     `json:"set_aside_id"`
+	Amount            int64     `json:"amount"`
+	Reason            *string   `json:"reason"`
+	Rule              *string   `json:"rule"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// RuleSuggestion is a rule Claude proposes for a purchase people keep matching by hand. A dismissed
+// one stays, so Claude doesn't offer it again.
+type RuleSuggestion struct {
+	ID          int64      `json:"id"`
+	HouseholdID int64      `json:"household_id"`
+	SetAsideID  int64      `json:"set_aside_id"`
+	Pattern     string     `json:"pattern"`
+	Reason      *string    `json:"reason"`
+	Seen        int        `json:"seen"`
+	DismissedAt *time.Time `json:"dismissed_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }

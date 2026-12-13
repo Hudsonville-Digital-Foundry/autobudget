@@ -2,23 +2,42 @@ import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { MatchDialog, SpendingRow, spendingNote } from '@/components/Spending';
-import { Badge, Button, PageHeader, Panel } from '@/components/ui';
+import { Badge, Button, Checkbox, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { dayMonth, money } from '@/lib/format';
 import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
-import type { BankTransaction, MatchRule, SetAsideOption, SetAsideSpending } from '@/types';
+import type {
+    BankTransaction,
+    MatchRule,
+    MatchSuggestion,
+    RuleSuggestion,
+    SetAsideOption,
+    SetAsideSpending,
+} from '@/types';
 
 interface Props {
     spending: SetAsideSpending[];
     transactions: BankTransaction[];
     options: SetAsideOption[];
     rules: MatchRule[];
+    suggestions: MatchSuggestion[];
+    rule_suggestions: RuleSuggestion[];
+    claude: { checked_at: string | null; last_error: string | null } | null;
     connected: boolean;
     today: string;
 }
 
-export default function Spending({ spending, transactions, options, rules, connected }: Props) {
+export default function Spending({
+    spending,
+    transactions,
+    options,
+    rules,
+    suggestions,
+    rule_suggestions,
+    claude,
+    connected,
+}: Props) {
     const [matching, setMatching] = useState<BankTransaction | null>(null);
     const [all, setAll] = useState(false);
     const unmatched = transactions.filter((t) => t.matches.length === 0 && t.amount < 0);
@@ -60,6 +79,10 @@ export default function Spending({ spending, transactions, options, rules, conne
                         </ul>
                     )}
                 </Panel>
+
+                {(claude || suggestions.length > 0 || rule_suggestions.length > 0) && (
+                    <Suggestions suggestions={suggestions} ruleSuggestions={rule_suggestions} claude={claude} />
+                )}
 
                 <Panel
                     title="Transactions"
@@ -149,6 +172,15 @@ export default function Spending({ spending, transactions, options, rules, conne
                             ))}
                         </ul>
                     )}
+                    {connected && !claude && (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                            Want a hand? Add a Claude API key in{' '}
+                            <Link href="/settings/banks" className="text-primary hover:underline">
+                                Settings, Bank sync
+                            </Link>{' '}
+                            and Claude suggests matches for you to accept.
+                        </p>
+                    )}
                 </Panel>
 
                 {rules.length > 0 && (
@@ -184,5 +216,158 @@ export default function Spending({ spending, transactions, options, rules, conne
 
             {matching && <MatchDialog transaction={matching} options={options} onClose={() => setMatching(null)} />}
         </AppLayout>
+    );
+}
+
+function Suggestions({
+    suggestions,
+    ruleSuggestions,
+    claude,
+}: {
+    suggestions: MatchSuggestion[];
+    ruleSuggestions: RuleSuggestion[];
+    claude: Props['claude'];
+}) {
+    const [asking, setAsking] = useState(false);
+    const [remember, setRemember] = useState<Record<number, boolean>>({});
+    const highlight = useLiveHighlight(suggestions, (s) => s.transaction_id);
+    const empty = suggestions.length === 0 && ruleSuggestions.length === 0;
+
+    return (
+        <Panel
+            title="Claude suggests"
+            description="Purchases Claude thinks belong to a bill or goal. Nothing counts until you accept it."
+            actions={
+                claude && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={asking}
+                        onClick={() =>
+                            router.post(
+                                '/suggestion-runs',
+                                {},
+                                {
+                                    preserveScroll: true,
+                                    onStart: () => setAsking(true),
+                                    onFinish: () => setAsking(false),
+                                },
+                            )
+                        }
+                    >
+                        {asking ? 'Asking Claude…' : 'Ask Claude now'}
+                    </Button>
+                )
+            }
+        >
+            {claude?.last_error && <p className="mb-3 rounded bg-warning/10 px-3 py-2 text-sm">{claude.last_error}</p>}
+            {empty ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                    {claude?.checked_at
+                        ? `Nothing to suggest right now. Claude last looked ${new Date(claude.checked_at).toLocaleString()}.`
+                        : 'Claude looks at new purchases after each bank sync.'}
+                </p>
+            ) : (
+                <ul className="divide-y">
+                    {suggestions.map((s) => {
+                        const keep = s.rule !== null && (remember[s.transaction_id] ?? true);
+                        return (
+                            <li
+                                key={s.transaction_id}
+                                data-follow={`suggestion:${s.transaction_id}`}
+                                className={cn('space-y-2 rounded-lg py-3 text-sm', highlight(s))}
+                            >
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <span className="w-14 shrink-0 text-muted-foreground">
+                                        {s.posted_on ? dayMonth(s.posted_on) : 'Pending'}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate">{s.description}</span>
+                                        <span className="block truncate text-xs text-muted-foreground">
+                                            {s.account}
+                                        </span>
+                                    </span>
+                                    <span className="shrink-0 text-right tabular-nums sm:w-24">{money(s.amount)}</span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-17">
+                                    <span className="w-full min-w-0 sm:w-auto sm:flex-1">
+                                        <Badge variant="calm">{s.set_aside}</Badge>
+                                        <span className="text-muted-foreground"> in {s.budget}</span>
+                                        {s.reason && (
+                                            <span className="mt-1 block text-xs text-muted-foreground">{s.reason}</span>
+                                        )}
+                                    </span>
+                                    <span className="flex shrink-0 gap-2">
+                                        <Button
+                                            size="sm"
+                                            onClick={() =>
+                                                router.put(
+                                                    `/transactions/${s.transaction_id}/suggestion`,
+                                                    { remember: keep },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            Accept
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() =>
+                                                router.delete(`/transactions/${s.transaction_id}/suggestion`, {
+                                                    preserveScroll: true,
+                                                })
+                                            }
+                                        >
+                                            Not this
+                                        </Button>
+                                    </span>
+                                </div>
+                                {s.rule && (
+                                    <label className="flex items-center gap-2 pl-17 text-xs text-muted-foreground">
+                                        <Checkbox
+                                            checked={keep}
+                                            onChange={(e) =>
+                                                setRemember({ ...remember, [s.transaction_id]: e.target.checked })
+                                            }
+                                        />
+                                        Match purchases with “{s.rule}” this way from now on
+                                    </label>
+                                )}
+                            </li>
+                        );
+                    })}
+                    {ruleSuggestions.map((r) => (
+                        <li key={`rule-${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm">
+                            <span className="w-full min-w-0 sm:w-auto sm:flex-1">
+                                New rule: <span className="font-medium">“{r.pattern}”</span> goes to {r.set_aside}
+                                <span className="text-muted-foreground"> in {r.budget}</span>
+                                <span className="mt-1 block text-xs text-muted-foreground">
+                                    {r.reason ?? `You matched ${r.seen} like this by hand.`} Purchases like these would
+                                    match on their own, without asking Claude.
+                                </span>
+                            </span>
+                            <span className="flex shrink-0 gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.put(`/rule-suggestions/${r.id}`, {}, { preserveScroll: true })
+                                    }
+                                >
+                                    Save rule
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => router.delete(`/rule-suggestions/${r.id}`, { preserveScroll: true })}
+                                >
+                                    No thanks
+                                </Button>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Panel>
     );
 }

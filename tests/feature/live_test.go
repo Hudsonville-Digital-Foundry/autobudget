@@ -134,3 +134,44 @@ func TestChangesFromClaudeShowWhoConnectedIt(t *testing.T) {
 	call(c, token, "setasides_create", map[string]any{"name": "Gym", "amount": "40", "unit": "month", "next_due": date.Today(c.Context()).AddDays(9).String()})
 	c.AssertDatabaseHas("live_events", db.Values{"channel": fmt.Sprintf("private-households.%d", user.HouseholdID), "by_name": "Sam", "note": "added Gym"})
 }
+
+func TestFollowingAlongSeesWhereSomeoneIs(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Household(t, c)
+	hannah, err := actions.CreateLogin(c.Context(), user.HouseholdID, "Hannah McNees", "hannah@autobudget.test", "password")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mine := live.Join("sam-tab-0002", user.HouseholdID, live.Person{UserID: user.ID, Name: "Sam", Page: "/set-asides"})
+	hers := live.Join("hannah-tab-02", user.HouseholdID, live.Person{UserID: hannah.ID, Name: "Hannah", Page: "/set-asides"})
+	defer live.Leave(mine)
+	defer live.Leave(hers)
+	<-hers.Moved
+
+	spot := map[string]any{"tab": "sam-tab-0002", "budget_id": 7, "window": "set-aside:12", "anchor": "Goals", "offset": 0.25, "following": 0}
+	c.ActingAs(user).PutJSON("/presence", spot).AssertOK().AssertJSONPath("here", true)
+	select {
+	case <-hers.Moved:
+	default:
+		t.Fatal("Hannah's stream wasn't woken when Sam moved")
+	}
+	others := live.Others(hers)
+	if len(others) != 1 || others[0].BudgetID != 7 || others[0].Window != "set-aside:12" || others[0].Anchor != "Goals" || others[0].Offset != 0.25 {
+		t.Fatalf("Hannah sees %+v, want Sam's spot", others)
+	}
+
+	// Someone else's tab can't be moved, and the offset stays on the page.
+	c.ActingAs(&hannah).PutJSON("/presence", spot).AssertOK().AssertJSONPath("here", false)
+	spot["offset"] = 2
+	c.ActingAs(user).PutJSON("/presence", spot).AssertUnprocessable()
+
+	// Opening another page keeps the budget and who they follow, and forgets the rest.
+	c.ActingAs(user).PutJSON("/presence", map[string]any{"tab": "sam-tab-0002", "budget_id": 7, "following": hannah.ID}).AssertOK()
+	again := live.Join("sam-tab-0002", user.HouseholdID, live.Person{UserID: user.ID, Name: "Sam", Page: "/forecast"})
+	defer live.Leave(again)
+	others = live.Others(hers)
+	if len(others) != 1 || others[0].Page != "/forecast" || others[0].BudgetID != 7 || others[0].Following != hannah.ID || others[0].Window != "" {
+		t.Fatalf("Hannah sees %+v after Sam changed pages", others)
+	}
+}

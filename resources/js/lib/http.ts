@@ -1,15 +1,19 @@
+type Answer<T> = { ok: true; data: T } | { ok: false; errors: Record<string, string> };
+
 /** Posts JSON to the app and returns the JSON answer, with the CSRF token from the XSRF-TOKEN cookie. */
-export async function postJSON<T>(
-    url: string,
-    body: unknown,
-): Promise<{ ok: true; data: T } | { ok: false; errors: Record<string, string> }> {
+export function postJSON<T>(url: string, body: unknown): Promise<Answer<T>> {
+    return sendJSON<T>('POST', url, body);
+}
+
+/** Sends JSON to the app with any method and returns the JSON answer. */
+export async function sendJSON<T>(method: 'POST' | 'PUT', url: string, body: unknown): Promise<Answer<T>> {
     const token = document.cookie
         .split('; ')
         .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
         ?.slice('XSRF-TOKEN='.length);
 
     const response = await fetch(url, {
-        method: 'POST',
+        method,
         headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',

@@ -30,6 +30,7 @@ import (
 	"autobudget/handlers/logins"
 	"autobudget/handlers/members"
 	"autobudget/handlers/passwords"
+	"autobudget/handlers/presence"
 	"autobudget/handlers/resetpasswords"
 	"autobudget/handlers/sessions"
 	"autobudget/handlers/setasides"
@@ -63,6 +64,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/", home.Show).Name("home")
 		route.Post("/logout", sessions.Destroy)
 		route.Get("/live", liveupdates.Show)
+		route.Put("/presence", presence.Update).Middleware(middleware.ThrottlePerMinute(600).WithBucket("presence"))
 		route.Post("/high-fives", highfives.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("high-fives"))
 
 		route.Get("/set-asides", setasides.Index)

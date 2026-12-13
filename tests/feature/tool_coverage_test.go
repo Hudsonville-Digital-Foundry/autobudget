@@ -52,6 +52,7 @@ var withoutTools = map[string]string{
 	"DELETE /settings/banks/{connection}":  "Disconnects a bank, which a person does themselves.",
 	"PUT /settings/password":               "Changes the person's own password, a secret an MCP client shouldn't hold or set.",
 	"PUT /settings/emails":                 "Turns the person's own emails on or off, which they do themselves.",
+	"PUT /presence":                        "Where on the page someone is, for following along; it changes nothing and an MCP client has no screen.",
 	"POST /high-fives":                     "A moment between people with the app open; it changes nothing and an MCP client has no screen to send it from.",
 	"PUT /current-budget":                  "Picks the budget the pages show; every tool takes a budget argument instead.",
 }

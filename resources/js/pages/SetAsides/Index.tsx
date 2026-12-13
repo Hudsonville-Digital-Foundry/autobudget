@@ -6,6 +6,7 @@ import CardForm from '@/components/CardForm';
 import SetAsideFields from '@/components/SetAsideFields';
 import { Badge, Button, Dialog, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { useSharedWindow, windowId } from '@/lib/follow';
 import { blankSetAside, setAsideDraft, setAsidePayload, type SetAsideDraft } from '@/lib/drafts';
 import { money, repeatLabel, shortDate } from '@/lib/format';
 import { postJSON } from '@/lib/http';
@@ -40,6 +41,15 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
     const goals = set_asides.filter((s) => s.kind === 'goal');
     const highlight = useLiveHighlight(set_asides, (s) => s.id);
     const memberName = (id: number | null) => members.find((m) => m.id === id)?.name;
+    const windowKey = editing ? (editing.id ? `set-aside:${editing.id}` : `set-aside:new-${editing.draft.kind}`) : null;
+    useSharedWindow(['set-aside:'], windowKey, (key) => {
+        if (!key) return setEditing(null);
+        if (key.startsWith('set-aside:new-')) {
+            return setEditing({ id: 0, draft: blankSetAside(today, key.endsWith('goal') ? 'goal' : 'bill') });
+        }
+        const setAside = set_asides.find((s) => s.id === windowId(key));
+        if (setAside) setEditing({ id: setAside.id, draft: setAsideDraft(setAside) });
+    });
 
     const list = (items: SetAside[], empty: string) =>
         items.length === 0 ? (
@@ -51,7 +61,7 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                     const perPaycheck = Object.values(state?.per_paycheck ?? {}).reduce((sum, cents) => sum + cents, 0);
 
                     return (
-                        <li key={setAside.id}>
+                        <li key={setAside.id} data-follow={`set-aside:${setAside.id}`}>
                             <button
                                 type="button"
                                 onClick={() => setEditing({ id: setAside.id, draft: setAsideDraft(setAside) })}
@@ -247,6 +257,12 @@ const dayLabel = (day: number) => (day >= 31 ? 'the last day' : `day ${day}`);
 /** Credit cards this account pays in full by autopay. Bills charged to one leave on its autopay. */
 function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
     const [editing, setEditing] = useState<Card | null>(null);
+    useSharedWindow(['card:'], editing ? `card:${editing.id || 'new'}` : null, (key) => {
+        if (!key) return setEditing(null);
+        if (key === 'card:new') return setEditing({ id: 0, name: '', close_day: 20, due_day: 15 });
+        const card = cards.find((c) => c.id === windowId(key));
+        if (card) setEditing(card);
+    });
 
     return (
         <Panel

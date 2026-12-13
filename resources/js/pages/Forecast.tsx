@@ -28,7 +28,7 @@ export default function Forecast({
             />
             <Panel
                 title="Month by month"
-                description={`The balance at the end of each month. Amber months dip below your ${money(cushion, true)} cushion at some point in the month while it builds.`}
+                description={`The balance at the end of each month. Amber months dip below your ${money(cushion, true)} cushion for a little while as it builds back up. The plan already counts on that.`}
             >
                 <ul className="space-y-3">
                     {months.map((month) => (
@@ -41,7 +41,7 @@ export default function Forecast({
                                 <div
                                     className={cn(
                                         'absolute inset-y-0 left-0 rounded-full',
-                                        month.lowest < cushion ? 'bg-warning' : 'bg-primary/70',
+                                        month.lowest < cushion ? 'bg-warning/60' : 'bg-primary/70',
                                     )}
                                     style={{ width: `${Math.max(2, (Math.max(0, month.end) / highest) * 100)}%` }}
                                 />

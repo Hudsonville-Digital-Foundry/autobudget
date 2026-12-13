@@ -14,7 +14,7 @@ A payment plan or loan, such as an Affirm or Klarna plan, ends. Give its bill an
 
 - The projection places only the real payments, with the last one at its own amount, so catch-up follows the schedule.
 - The bill counts in the steady transfer through its last due date. Paydays after that leave it out, so the transfer drops once the plan is paid off. The home page says when the next drop comes, and the Forecast lists each one.
-- After the last payment, the bill archives itself within a few hours, along with its pay-later loan on the Debts page.
+- After the last payment, the bill archives itself within a few hours, along with its pay-later loan on the Loans and cards page.
 - Bills and goals shows how many payments are left and what they add up to.
 
 Claude can set one up from the plan's schedule, typed in or read from a screenshot, with the `setasides_from_schedule` tool. It shows what it would save first and saves once you confirm.
@@ -43,7 +43,7 @@ A household can run more than one account this way, such as the bills account, a
 
 ## Direct-deposit splits
 
-When part of a paycheck lands in a budget's account by itself, give that paycheck's direct-deposit split on the budget. The plan counts the split as arriving every payday: catch-up is only what has to be moved by hand on top, and a split above the steady transfer puts the account ahead. When a split no longer matches the steady transfer, the home page says to raise or lower it to that amount.
+When part of a paycheck lands in a budget's account by itself, give that paycheck's direct-deposit split on the budget. The plan counts the split as arriving every payday: catch-up is only what has to be transferred by hand on top, and a split above the steady transfer puts the account ahead. When a split no longer matches the steady transfer, the home page says to raise or lower it to that amount.
 
 ## Credit cards
 
@@ -58,7 +58,7 @@ Each set-aside costs a fixed amount per year: the amount times how often it come
 - The rest of the shared set-asides splits across the other paychecks by take-home pay when every one's take-home pay is known, and evenly otherwise.
 - Each member's share is divided by their paychecks per year (52, 26, 24, or 12).
 
-That is the steady transfer: what each member moves every payday once the account is caught up. A one-time goal adds nothing to the steady transfer; it's saved as catch-up over the paydays before it.
+That is the steady transfer: what each member transfers every payday once the account is caught up. A one-time goal adds nothing to the steady transfer; it's saved as catch-up over the paydays before it.
 
 ## The cushion
 
@@ -66,7 +66,7 @@ The account keeps a cushion on top of what the bills need, for a bill that comes
 
 ## The projection and catch-up
 
-The plan walks the next 400 days of paydays and due dates, starting from the last balance a person entered (a check-in) and assuming every planned transfer since then went in. Where the balance would dip below the cushion, the shortfall is spread across the paydays before that date as catch-up, as evenly as possible, so the transfer starts higher and tapers off. When a bill is due before the next payday and the account can't cover it, the plan says how much to move right away.
+The plan walks the next 400 days of paydays and due dates, starting from the last balance a person entered (a check-in) and assuming every planned transfer since then went in. Where the balance would dip below the cushion, the shortfall is spread across the paydays before that date as catch-up, as evenly as possible, so the transfer starts higher and tapers off. When a bill is due before the next payday and the account can't cover it, the plan says how much to transfer right away.
 
 Weekly and every-two-weeks bills are projected on every date they fall due, so the projection and the steady transfer always agree.
 
@@ -78,7 +78,7 @@ Weekly and every-two-weeks bills are projected on every date they fall due, so t
 
 ## Check-ins
 
-After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show. Until the first check-in, a budget starts empty at the end of yesterday, so a paycheck that lands today still counts as one to move.
+After a payday, enter what the account holds. The plan starts from that number, so a late transfer or a bill that came in high shows up as catching up instead of being hidden. Each check-in keeps a snapshot of the status and next transfer, which the History page and the `budget_history` AI tool show. Until the first check-in, a budget starts empty at the end of yesterday, so a paycheck that lands today still counts as one to transfer.
 
 ## Bank sync
 
@@ -88,7 +88,7 @@ A budget can keep its own balance current. Connect a bank through [SimpleFIN Bri
 - A check-in a person enters wins. Bank sync skips a budget that someone checked in that day or later, and replaces its own check-in for the same day instead of adding another.
 - A connection belongs to the login that made it. At first only that person sees its accounts and transactions, in the app and through AI tools. They can share an account with the household, so one SimpleFIN subscription and one sync serve everyone: others then see its balance and transactions and can link it to a budget they can see, and can press Sync now. Only the person who connected it can share, stop sharing, or disconnect. Everyone who can see a linked budget sees its check-ins.
 - Every account SimpleFIN shares comes in on the next sync, including one added at SimpleFIN after connecting. The first read of an account reaches back about 88 days, inside the Bridge's 90-day limit; after that each sync reads the last few days.
-- SimpleFIN only reads; it can't move money. The Bridge expects at most 24 reads a day, so "Sync now" waits 10 minutes between reads. Problems SimpleFIN reports, such as a bank that needs signing in again, show on the Bank sync page.
+- SimpleFIN only reads; it can't transfer money. The Bridge expects at most 24 reads a day, so "Sync now" waits 10 minutes between reads. Problems SimpleFIN reports, such as a bank that needs signing in again, show on the Bank sync page.
 
 ## Payday email
 

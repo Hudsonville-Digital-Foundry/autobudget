@@ -1,6 +1,6 @@
 # Debts
 
-The Debts page lists a budget's loans and the credit cards it pays, works out when each is paid off, and points out what's worth a look: a rate that's high next to what similar borrowers pay, a promo rate that ends soon, interest on a card balance, and the order to pay things off.
+The Loans and cards page lists a budget's loans and the credit cards it pays, works out when each is paid off, and points out what's worth a look: a rate that's high next to what similar borrowers pay, a promo rate that ends soon, interest on a card balance, and the order to pay things off.
 
 Autobudget isn't a financial advisor. The comparisons use public averages and are rough. They aren't offers or advice, so check any change with your lender, a banker, or a financial professional before acting on it. The page and the AI tools both say so.
 

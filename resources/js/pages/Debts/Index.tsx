@@ -73,13 +73,13 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
     const summary =
         report.debts.length === 0
             ? 'Loans and cards that carry a balance, with what stands out about them.'
-            : `${money(report.balance, true)} owed, ${money(report.payments, true)} a month in payments` +
+            : `${money(report.balance, true)} left to pay off, ${money(report.payments, true)} a month in payments` +
               (report.share_of_take_home !== null ? `, ${report.share_of_take_home}% of take-home pay.` : '.');
 
     return (
-        <AppLayout title="Debts">
+        <AppLayout title="Loans and cards">
             <PageHeader
-                title="Debts"
+                title="Loans and cards"
                 description={summary}
                 actions={
                     <Button onClick={() => setEditingLoan(blankLoan())}>

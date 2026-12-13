@@ -19,10 +19,10 @@
 }
 
 /*
- * shadcn/ui theme tokens: a calm teal for money that's handled, amber for catching up.
+ * shadcn/ui theme tokens: a calm teal for money that's handled and for catching up, amber only for a bill that needs money now.
  */
 :root {
-    --radius: 0.5rem;
+    --radius: 0.75rem;
     --theme-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --theme-font-heading: var(--theme-font-sans);
 

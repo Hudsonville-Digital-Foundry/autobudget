@@ -12,7 +12,7 @@ import type { SharedProps } from '@/types';
 const pageNames: [string, string][] = [
     ['/set-asides', 'Bills and goals'],
     ['/forecast', 'Forecast'],
-    ['/debts', 'Debts'],
+    ['/debts', 'Loans and cards'],
     ['/check-ins', 'History'],
     ['/settings', 'Settings'],
 ];

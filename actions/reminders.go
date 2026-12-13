@@ -21,7 +21,7 @@ const ReminderHour = 7
 const cardNoticeDays = 10
 
 // SendPaydayReminders emails each login who asked for it, once on the morning of a payday, about
-// each budget they can see where today's payday needs a hand: money to move yourself, money
+// each budget they can see where today's payday needs a hand: money to transfer yourself, money
 // needed now, or a direct-deposit split to change. When the splits cover everything, it stays
 // quiet. It returns how many emails it sent. Running it
 // again the same day sends nothing new, so it can run as often as it likes.

@@ -3,13 +3,13 @@ import { money, shortDate, weekday } from '@/lib/format';
 import type { Plan, Status, SteadyChange, Transfer } from '@/types';
 
 export function StatusBadge({ status, plan }: { status: Status; plan: Pick<Plan, 'short_by' | 'ahead_by'> }) {
-    if (status === 'short') return <Badge variant="warning">Catching up {money(plan.short_by, true)}</Badge>;
-    if (status === 'ahead') return <Badge variant="info">Ahead by {money(plan.ahead_by, true)}</Badge>;
+    if (status === 'short') return <Badge variant="calm">Catching up, {money(plan.short_by, true)} to go</Badge>;
+    if (status === 'ahead') return <Badge variant="success">Ahead by {money(plan.ahead_by, true)}</Badge>;
 
     return <Badge variant="success">On track</Badge>;
 }
 
-/** The number: what each person moves on their next payday, and what it settles to. */
+/** The number: what each person transfers on their next payday, and what it settles to. */
 export default function PlanSummary({ plan }: { plan: Plan }) {
     const catchingUp = plan.transfers.some((transfer) => transfer.amount !== base(transfer));
 
@@ -21,10 +21,10 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
                         key={transfer.member_id}
                         className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
                     >
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-sm text-muted-foreground max-sm:w-full">
                             {transfer.deposit > 0
                                 ? `${plan.transfers.length > 1 ? `${transfer.name}'s paycheck puts in` : 'Goes in'}`
-                                : `${plan.transfers.length > 1 ? `${transfer.name} moves` : 'Move'}`}{' '}
+                                : `${plan.transfers.length > 1 ? `${transfer.name} transfers` : 'Transfer'}`}{' '}
                             on {weekday(transfer.payday)}, {shortDate(transfer.payday)}
                         </span>
                         <span className="text-3xl font-semibold tracking-tight tabular-nums">
@@ -50,7 +50,8 @@ export default function PlanSummary({ plan }: { plan: Plan }) {
             )}
             {plan.now_needed > 0 && (
                 <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
-                    A bill comes due before the next payday. Move {money(plan.now_needed)} now if you can.
+                    One bill comes due before the next payday. Transfer {money(plan.now_needed)} now if you can, and the
+                    plan takes care of the rest.
                 </p>
             )}
         </div>
@@ -85,9 +86,9 @@ function base(transfer: Transfer): number {
 
 function depositNote(transfer: Transfer): string {
     const extra = transfer.amount - transfer.deposit;
-    if (extra <= 0) return `${money(transfer.deposit)} arrives by direct deposit. Nothing to move by hand.`;
+    if (extra <= 0) return `${money(transfer.deposit)} arrives by direct deposit. Nothing to transfer by hand.`;
 
-    return `${money(transfer.deposit)} arrives by direct deposit. Move ${money(extra)} more by hand.`;
+    return `${money(transfer.deposit)} arrives by direct deposit. Transfer ${money(extra)} more by hand.`;
 }
 
 /**
@@ -100,7 +101,7 @@ function catchUpNote(plan: Plan, transfer: Transfer, named: boolean): string {
     const last = paychecks.filter((paycheck) => paycheck.catch_up > 0).at(-1);
     const settles = last ? paychecks[paychecks.indexOf(last) + 1] : undefined;
     const who = named ? `${transfer.name}'s transfer` : 'This';
-    const parts = [`${who} is higher for now while the account catches up.`];
+    const parts = [`${who} is a little higher for now while the account catches up.`];
     if (drop && drop !== settles) parts.push(`It drops to ${money(drop.amount)} on ${shortDate(drop.date)}`);
     if (settles) {
         parts.push(

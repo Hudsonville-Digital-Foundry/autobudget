@@ -125,3 +125,12 @@ func TestSeeingWhoIsHereAndHighFives(t *testing.T) {
 	default:
 	}
 }
+
+func TestChangesFromClaudeShowWhoConnectedIt(t *testing.T) {
+	c := tests.New(t)
+	user := tests.Household(t, c)
+	token := personalToken(t, c, user)
+
+	call(c, token, "setasides_create", map[string]any{"name": "Gym", "amount": "40", "unit": "month", "next_due": date.Today(c.Context()).AddDays(9).String()})
+	c.AssertDatabaseHas("live_events", db.Values{"channel": fmt.Sprintf("private-households.%d", user.HouseholdID), "by_name": "Sam", "note": "added Gym"})
+}

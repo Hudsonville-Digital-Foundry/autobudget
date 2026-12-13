@@ -14,7 +14,7 @@ const navigation = [
     { href: '/', label: 'Home' },
     { href: '/set-asides', label: 'Bills and goals' },
     { href: '/forecast', label: 'Forecast' },
-    { href: '/debts', label: 'Debts' },
+    { href: '/debts', label: 'Loans and cards' },
     { href: '/check-ins', label: 'History' },
     { href: '/settings', label: 'Settings' },
 ];
@@ -78,7 +78,9 @@ export default function AppLayout({ title, children }: { title: string; children
                 </nav>
             </header>
             <FollowAlong />
-            <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8">{children}</main>
+            <main key={path} className="mx-auto max-w-4xl animate-page-in px-4 py-6 sm:py-10">
+                {children}
+            </main>
             <ChangeNotes />
             <HighFives />
             {shown && (

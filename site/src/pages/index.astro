@@ -24,7 +24,7 @@ const steps = [
         body: 'Weekly, every two weeks, twice a month, or monthly. Shared bills split by take-home pay, or go to one person.',
     },
     {
-        title: 'Move one number each payday',
+        title: 'Transfer one number each payday',
         body: 'Autobudget works out the steady transfer that covers every bill on time, plus a cushion. Set it as a direct-deposit split and the account runs itself.',
     },
 ];
@@ -53,22 +53,22 @@ const features = [
         body: 'Most people start partway through the year, with the car insurance due in two months. Autobudget spreads the shortfall over the paydays before each due date, so the transfer starts higher and tapers back to the steady amount.',
         points: [
             'Says on track, catching up, or ahead',
-            'Tells you to move money right away only when a bill would come up short',
+            'Tells you to transfer money right away only when a bill would come up short',
             'Your first number on the last step of setup',
         ],
         image: setupNumber,
-        alt: 'The last step of setup showing what to move on the next payday while the account catches up',
+        alt: 'The last step of setup showing what to transfer on the next payday while the account catches up',
         doc: 'docs/how-it-works/#the-projection-and-catch-up',
     },
     {
         id: 'splits',
         kicker: 'Budgets and direct-deposit splits',
-        title: 'Let payroll do the moving',
+        title: 'Let payroll do the transferring',
         body: 'Run more than one account this way, such as the bills account, a house escrow account, or your own private budget. Tell Autobudget the fixed amount each paycheck deposits into each account, and it says when a split should go up or down.',
         points: [
             'Nothing to do on a normal payday',
             'Private budgets only the person who made them can see',
-            'A clear “move this much now” for the odd one-off',
+            'A clear “transfer this much now” for the odd one-off',
         ],
         image: homeEscrow,
         alt: 'A house escrow budget covered by direct deposit, with a suggestion to lower the split',
@@ -108,7 +108,7 @@ const features = [
         id: 'bank-sync',
         kicker: 'Bank sync',
         title: 'Balances that keep themselves current',
-        body: 'Connect your bank through SimpleFIN Bridge, about $15 a year, and each budget checks itself in every few hours. Read only: Autobudget can see balances and recent transactions and can never move money.',
+        body: 'Connect your bank through SimpleFIN Bridge, about $15 a year, and each budget checks itself in every few hours. Read only: Autobudget can see balances and recent transactions and can never transfer money.',
         points: [
             'Each login sees only the bank accounts it connected',
             'A balance you type in always wins over a synced one',
@@ -125,13 +125,13 @@ const runs = ['Docker', 'Docker Compose', 'Kubernetes', 'Any Linux server', 'A h
 
 <Marketing
     title="Autobudget 2: run your bills account like an escrow account"
-    description="List your bills and goals, add your paychecks, and Autobudget tells you the one amount to move each payday. Open source and self-hosted."
+    description="List your bills and goals, add your paychecks, and Autobudget tells you the one amount to transfer each payday. Open source and self-hosted."
 >
     <section class="hero">
         <div class="wrap hero-grid">
             <div class="hero-copy">
                 <p class="eyebrow">Open source and self-hosted</p>
-                <h1>One number to move each payday. Every bill covered.</h1>
+                <h1>One number to transfer each payday. Every bill covered.</h1>
                 <p class="lede">
                     Autobudget 2 runs your bills account the way a mortgage servicer runs an escrow account. List what
                     the account pays for, add your paychecks, and it works out the transfer that keeps the account from

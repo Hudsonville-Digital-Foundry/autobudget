@@ -22,7 +22,7 @@ type Budget struct {
 	// Members are the paychecks that fund this budget.
 	Members []models.Member
 	// Deposits are the members' fixed direct-deposit splits into this budget, in cents, by member
-	// ID. A member without one moves money by hand.
+	// ID. A member without one transfers money by hand.
 	Deposits map[int64]int64
 	// Fixed are the members' set amounts toward the shared set-asides, in cents, by member ID.
 	Fixed     map[int64]int64
@@ -155,7 +155,7 @@ func (b Budget) Location() *time.Location {
 }
 
 // Input turns the budget into the math's input. With no check-in yet, the account was empty at
-// the end of yesterday, so a paycheck that lands today still counts as one to move.
+// the end of yesterday, so a paycheck that lands today still counts as one to transfer.
 func (b Budget) Input(today date.Date) budget.Input {
 	in := budget.Input{Today: today, Cushion: b.Budget.Cushion, BalanceOn: today.AddDays(-1)}
 	if b.LastCheckIn != nil {

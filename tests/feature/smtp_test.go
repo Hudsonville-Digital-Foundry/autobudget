@@ -24,7 +24,7 @@ func TestSMTPSendsOverSTARTTLSAndSignsIn(t *testing.T) {
 		From:    mail.Address{Name: "Autobudget", Email: "hello@example.com"},
 		To:      []mail.Address{{Email: "sam@example.com"}},
 		Subject: "Payday",
-		Text:    "Move $553.85 to Bills.\n",
+		Text:    "Transfer $553.85 to Bills.\n",
 	}
 	if err := transport.Send(c.Context(), email); err != nil {
 		t.Fatal(err)

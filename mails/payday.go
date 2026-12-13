@@ -28,7 +28,7 @@ type PaydayBudget struct {
 }
 
 // PaydayTransfer is one paycheck's transfer today. Deposit is its direct-deposit split, and
-// ByHand what to move on top of it.
+// ByHand what to transfer on top of it.
 type PaydayTransfer struct {
 	Name    string
 	Amount  int64
@@ -51,7 +51,7 @@ type PaydaySplit struct {
 func (m Payday) Build() mail.Message {
 	subject := "Payday: something needs a hand"
 	if len(m.Budgets) == 1 && len(m.Budgets[0].Transfers) == 1 && m.Budgets[0].Transfers[0].ByHand > 0 {
-		subject = "Payday: move " + Money(m.Budgets[0].Transfers[0].ByHand) + " to " + m.Budgets[0].Name
+		subject = "Payday: transfer " + Money(m.Budgets[0].Transfers[0].ByHand) + " to " + m.Budgets[0].Name
 	}
 
 	return mail.Message{Subject: subject, View: "mails.payday", Data: m}
@@ -79,7 +79,7 @@ func (b PaydayBudget) NeedsAction() bool {
 func (b PaydayBudget) StatusText() string {
 	switch b.Status {
 	case "short":
-		return "Catching up " + Money(b.ShortBy) + "."
+		return "Catching up, " + Money(b.ShortBy) + " to go."
 	case "ahead":
 		return "Ahead by " + Money(b.AheadBy) + "."
 	default:
@@ -90,11 +90,11 @@ func (b PaydayBudget) StatusText() string {
 func (t PaydayTransfer) Line(budget string) string {
 	switch {
 	case t.Deposit > 0 && t.ByHand == 0:
-		return t.Name + ": " + Money(t.Deposit) + " arrives by direct deposit. Nothing to move."
+		return t.Name + ": " + Money(t.Deposit) + " arrives by direct deposit. Nothing to transfer."
 	case t.Deposit > 0:
-		return t.Name + ": " + Money(t.Deposit) + " arrives by direct deposit. Move " + Money(t.ByHand) + " more to " + budget + "."
+		return t.Name + ": " + Money(t.Deposit) + " arrives by direct deposit. Transfer " + Money(t.ByHand) + " more to " + budget + "."
 	default:
-		return t.Name + ": move " + Money(t.Amount) + " to " + budget + "."
+		return t.Name + ": transfer " + Money(t.Amount) + " to " + budget + "."
 	}
 }
 
@@ -135,5 +135,5 @@ func (b PaydayBudget) NeededNowLine() string {
 		return ""
 	}
 
-	return "A bill comes due before the next payday, so move " + Money(b.NeededNow) + " now if you can."
+	return "A bill comes due before the next payday, so transfer " + Money(b.NeededNow) + " now if you can."
 }

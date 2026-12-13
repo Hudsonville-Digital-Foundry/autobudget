@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import CheckInForm from '@/components/CheckInForm';
 import PlanSummary, { StatusBadge } from '@/components/PlanSummary';
@@ -19,21 +20,26 @@ interface Props {
 
 export default function Home({ plan, members, set_asides, last_check_in, today, others }: Props) {
     const checkedInToday = last_check_in?.on === today;
-    const { budgets = [], current_budget } = usePage<SharedProps>().props;
-    const name = budgets.find((budget) => budget.id === current_budget)?.name;
+    const { budgets = [], current_budget, auth } = usePage<SharedProps>().props;
+    const name = budgets.find((budget) => budget.id === current_budget)?.name ?? 'Your bills account';
+    const [showAll, setShowAll] = useState(false);
+    const timeline = showAll ? plan.timeline : plan.timeline.slice(0, 10);
 
     return (
         <AppLayout title="Home">
             <PageHeader
-                title={budgets.length > 1 && name ? name : 'Your bills account'}
+                title={greeting(auth.user?.name)}
+                description={
+                    set_asides.length === 0 ? 'Let’s get your bills in, one at a time.' : reassurance(plan, name)
+                }
                 actions={<StatusBadge status={plan.status} plan={plan} />}
             />
 
             <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
-                <Panel title="Next payday">
+                <Panel title={budgets.length > 1 ? `Next payday for ${name}` : 'Next payday'}>
                     {set_asides.length === 0 ? (
                         <div className="space-y-3 text-sm text-muted-foreground">
-                            <p>Add your bills and goals and Autobudget works out what to move each payday.</p>
+                            <p>Add your bills and goals and Autobudget works out what to transfer each payday.</p>
                             <ButtonLink href="/set-asides">Add bills</ButtonLink>
                         </div>
                     ) : (
@@ -121,7 +127,7 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                 description={
                     checkedInToday
                         ? 'You already checked in today. Save again if the balance changed.'
-                        : 'After each payday, enter what the account holds so the plan starts from the real number.'
+                        : 'After each payday, glance at the account and enter what it holds. The plan starts fresh from the real number.'
                 }
                 className="mt-6"
             >
@@ -130,10 +136,12 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
 
             <Panel title="Coming up" description="The next 60 days, with the balance after each." className="mt-6">
                 {plan.timeline.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-muted-foreground">Nothing in the next 60 days.</p>
+                    <p className="py-4 text-center text-sm text-muted-foreground">
+                        Nothing due in the next 60 days. Enjoy the quiet.
+                    </p>
                 ) : (
                     <ul className="divide-y">
-                        {plan.timeline.map((event, i) => (
+                        {timeline.map((event, i) => (
                             <li key={i} className="flex items-center gap-3 py-2.5 text-sm">
                                 <span className="w-24 shrink-0 text-muted-foreground">
                                     {weekday(event.date)} {dayMonth(event.date)}
@@ -162,7 +170,12 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                         ))}
                     </ul>
                 )}
-                <p className="mt-3 text-sm">
+                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    {plan.timeline.length > timeline.length && (
+                        <button type="button" onClick={() => setShowAll(true)} className="text-primary hover:underline">
+                            Show all {plan.timeline.length}
+                        </button>
+                    )}
                     <Link href="/forecast" className="text-primary hover:underline">
                         See the year ahead
                     </Link>
@@ -176,7 +189,7 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                             <li key={other.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                                 <span className="min-w-0 flex-1 font-medium">{other.name}</span>
                                 {other.needed_now > 0 && (
-                                    <span className="text-warning">Move {money(other.needed_now)} now</span>
+                                    <span className="text-warning">Transfer {money(other.needed_now)} now</span>
                                 )}
                                 <StatusBadge status={other.status} plan={other} />
                                 <Button
@@ -193,4 +206,23 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
             )}
         </AppLayout>
     );
+}
+
+function greeting(name: string | undefined): string {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const first = name?.split(' ')[0];
+
+    return first ? `${part}, ${first}` : part;
+}
+
+/** One calm sentence on where things stand, so the first thing anyone reads is what it means. */
+function reassurance(plan: Plan, name: string): string {
+    if (plan.now_needed > 0)
+        return `${name} needs a small top-up before the next payday. Everything after that is planned.`;
+    if (plan.status === 'short')
+        return `${name} is catching up gently. The next few paychecks carry a little extra, and every bill is planned for.`;
+    if (plan.status === 'ahead') return `${name} has more than it needs right now. Nice work.`;
+
+    return `${name} is on track. Every bill is covered by the usual transfers.`;
 }

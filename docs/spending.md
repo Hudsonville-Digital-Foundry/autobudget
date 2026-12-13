@@ -25,7 +25,7 @@ Rules keep the cost down, since Claude only sees what they didn't catch:
 - When Claude sees a merchant that will repeat, such as Kroger for groceries, its suggestion comes with a rule. Accepting with the box ticked saves the rule, and the next Kroger trip matches on its own.
 - Claude also looks at purchases people keep matching by hand to the same bill or goal and proposes a rule for them, such as "costco whse" for Costco. **Save rule** saves it and matches the unmatched ones from the last 60 days; **No thanks** keeps Claude from proposing it again. A proposed rule has to fit at least two of those purchases and mostly ones matched to that bill or goal, so it can't pull another bill's purchases along.
 
-Claude sees the bank accounts of the person who added the key (their own and the ones shared with them): each purchase's description, amount, date, and account, plus the names, amounts, due dates, and notes of the bills and goals in the budgets they can see. It never sees balances or bank sign-ins. When the month's limit is used up, Claude stops until the next month and the page says so. Pick the model on the same page: Claude Opus 5.5 is the default, and Claude Haiku 5.5 costs much less.
+Claude sees the bank accounts of the person who added the key (their own and the ones shared with them): each purchase's description, amount, date, and account, plus the names, amounts, due dates, and notes of the bills and goals in the budgets they can see. It never sees balances or bank sign-ins. When the month's limit is used up, Claude stops until the next month and the page says so. Pick the model on the same page: Claude Haiku 5.5 is the default and costs the least, and Claude Sonnet 5.5 or Opus 5.5 look more carefully for more.
 
 ## Spent against planned
 

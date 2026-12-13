@@ -23,11 +23,12 @@ const (
 	ModelsURL    = "https://api.anthropic.com/v1/models?limit=1"
 	apiVersion   = "2026-10-21"
 	fallbackBeta = "server-side-fallback-2026-07-01"
-	DefaultModel = "claude-opus-5-5"
+	DefaultModel = "claude-haiku-5-5"
 )
 
-// Models are the ones a household can pick, most capable first.
-var Models = []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
+// Models are the ones a household can pick, the default first: Haiku keeps the cost low, which
+// matters more here than depth, since a person checks every suggestion.
+var Models = []string{DefaultModel, "claude-sonnet-5-5", "claude-opus-5-5"}
 
 // fallbackModels accept fallbacks "default", which reruns a declined request on a model the API
 // picks instead of failing.

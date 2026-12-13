@@ -42,7 +42,10 @@ For a tighter fence, let only [Anthropic's outbound IP addresses](https://platfo
 | `todos_list`, `todos_update` | The to-dos moving things leaves, such as switching which account pays a bill, and ticking them off. |
 | `loans_list`, `loans_create`, `loans_update`, `loans_archive` | Loans a budget pays, pay-later plans, and loans taken from a paycheck such as a 401(k) loan, debt management plans, with payoff dates and interest left. See [Debts](debts.md). |
 | `debts_report`, `debts_update_settings` | Insights on loans and cards that carry a balance, payoff orders, and the budget's credit band and extra toward debts. |
-| `accounts_list`, `accounts_list_transactions` | Your bank accounts and any shared with you, and their recent transactions from bank sync, with search. |
+| `accounts_list`, `accounts_list_transactions` | Your bank accounts and any shared with you, and their recent transactions from bank sync, with search, each with its ID and what it's matched to. |
+| `spending_status` | Spent against planned for a budget's variable bills and goals, and any bill with spending matched, with a gentle level (close or over). See [Spending](spending.md). |
+| `spending_match` | Matches a bank transaction to a bill or goal, or splits it across several, such as a receipt with groceries and a gift. `splits: []` unmatches it. |
+| `spending_add_rule`, `spending_list_rules`, `spending_delete_rule` | Rules that match new transactions whose description contains some text, such as KROGER, after each bank sync. |
 | `accounts_link`, `accounts_share`, `accounts_sync` | Set the budgets a bank account checks in after each sync, share it with the household, or sync now. |
 | `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, their direct-deposit splits, and any fixed bills amounts. |
 

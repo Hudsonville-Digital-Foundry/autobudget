@@ -72,7 +72,13 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	spending, err := actions.Spending(r, b)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("SetAsides/Index", live.Page(models.CurrentUser(r), inertia.Props{
+		"spending":    spending,
 		"set_asides":  b.SetAsides,
 		"states":      plan.SetAsides,
 		"members":     b.Members,

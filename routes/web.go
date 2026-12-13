@@ -28,6 +28,7 @@ import (
 	"autobudget/handlers/liveupdates"
 	"autobudget/handlers/loans"
 	"autobudget/handlers/logins"
+	"autobudget/handlers/matchrules"
 	"autobudget/handlers/members"
 	"autobudget/handlers/moves"
 	"autobudget/handlers/passwords"
@@ -42,7 +43,9 @@ import (
 	"autobudget/handlers/singlesignon"
 	"autobudget/handlers/singlesignonconfirmations"
 	"autobudget/handlers/singlesignonlinks"
+	"autobudget/handlers/spending"
 	"autobudget/handlers/todos"
+	"autobudget/handlers/transactionmatches"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -76,6 +79,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/set-aside-trials", setasidetrials.Store)
 		route.Post("/moves", moves.Store)
 		route.Put("/todos/{todo}", todos.Update)
+
+		route.Get("/spending", spending.Index)
+		route.Put("/transactions/{transaction}/matches", transactionmatches.Update)
+		route.Delete("/match-rules/{rule}", matchrules.Destroy)
 
 		route.Get("/forecast", forecast.Show)
 

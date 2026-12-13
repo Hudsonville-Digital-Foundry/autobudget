@@ -255,6 +255,8 @@ export interface TimelineEvent {
     id: number;
     /** A card's autopay rather than one bill. */
     card: boolean;
+    /** Cents already spent toward a due date, so amount is only the rest. */
+    paid: number;
 }
 
 export interface SetAsideState {
@@ -316,4 +318,60 @@ export interface CheckIn {
     transfer: number;
     short_by: number;
     ahead_by: number;
+}
+
+/** Spent against planned for one bill or goal, for the due date today counts toward. Cents. */
+export interface SetAsideSpending {
+    id: number;
+    name: string;
+    kind: 'bill' | 'goal';
+    variable: boolean;
+    due_on: string;
+    /** The first day that counts, or null for a one-time goal, where everything counts. */
+    from: string | null;
+    planned: number;
+    spent: number;
+    /** Negative once spending goes past the plan. */
+    left: number;
+    matches: number;
+    level: '' | 'close' | 'over';
+}
+
+/** A bill or goal a transaction paid for; amount is cents spent, negative for a refund. */
+export interface MatchView {
+    set_aside_id: number;
+    name: string;
+    amount: number;
+    due_on: string;
+    /** A rule matched it, not a person. */
+    rule: boolean;
+}
+
+export interface BankTransaction {
+    id: number;
+    bank_account_id: number;
+    posted_on: string | null;
+    /** Cents, negative for money out. */
+    amount: number;
+    description: string;
+    pending: boolean;
+    account: string;
+    matches: MatchView[];
+}
+
+/** A bill or goal a transaction can be matched to. */
+export interface SetAsideOption {
+    id: number;
+    name: string;
+    kind: 'bill' | 'goal';
+    budget_id: number;
+    budget: string;
+}
+
+export interface MatchRule {
+    id: number;
+    pattern: string;
+    set_aside_id: number;
+    set_aside: string;
+    budget: string;
 }

@@ -3,11 +3,12 @@ import { useState } from 'react';
 
 import CheckInForm from '@/components/CheckInForm';
 import PlanSummary, { StatusBadge } from '@/components/PlanSummary';
+import { SpendingRow, spendingNote } from '@/components/Spending';
 import { Button, ButtonLink, Checkbox, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { dayMonth, money, shortDate, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CheckIn, Member, Plan, SetAside, SharedProps, Status, Todo } from '@/types';
+import type { CheckIn, Member, Plan, SetAside, SetAsideSpending, SharedProps, Status, Todo } from '@/types';
 
 interface Props {
     plan: Plan;
@@ -17,9 +18,10 @@ interface Props {
     today: string;
     others: { id: number; name: string; status: Status; short_by: number; ahead_by: number; needed_now: number }[];
     todos: Todo[];
+    spending: SetAsideSpending[];
 }
 
-export default function Home({ plan, members, set_asides, last_check_in, today, others, todos }: Props) {
+export default function Home({ plan, members, set_asides, last_check_in, today, others, todos, spending }: Props) {
     const checkedInToday = last_check_in?.on === today;
     const { budgets = [], current_budget, auth } = usePage<SharedProps>().props;
     const name = budgets.find((budget) => budget.id === current_budget)?.name ?? 'Your bills account';
@@ -72,6 +74,8 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
             </div>
 
             {todos.some((todo) => !todo.done_at) && <TodoPanel todos={todos} />}
+
+            <SpendingPanel spending={spending} />
 
             {plan.split_changes.length > 0 && (
                 <Panel
@@ -155,6 +159,12 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                                 </span>
                                 <span className="min-w-0 flex-1 truncate">
                                     {event.kind === 'payday' ? `${event.label}'s payday` : event.label}
+                                    {event.paid > 0 && (
+                                        <span className="text-muted-foreground">
+                                            {' '}
+                                            ({money(event.paid)} already spent)
+                                        </span>
+                                    )}
                                 </span>
                                 <span
                                     className={cn(
@@ -212,6 +222,41 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                 </Panel>
             )}
         </AppLayout>
+    );
+}
+
+/** Spent against planned for the bills and goals that have spending, with any gentle heads-up. */
+function SpendingPanel({ spending }: { spending: SetAsideSpending[] }) {
+    const rows = spending.filter((row) => row.spent !== 0);
+    if (rows.length === 0) return null;
+    const notes = rows.map(spendingNote).filter((note): note is string => note !== null);
+
+    return (
+        <Panel
+            title="Spending so far"
+            description="From purchases matched to bills and goals."
+            actions={
+                <Link href="/spending" className="text-sm text-primary hover:underline">
+                    Match purchases
+                </Link>
+            }
+            className="mt-6"
+        >
+            {notes.length > 0 && (
+                <ul className="mb-4 space-y-1 rounded-md bg-primary/10 px-3 py-2 text-sm">
+                    {notes.map((note) => (
+                        <li key={note}>{note}</li>
+                    ))}
+                </ul>
+            )}
+            <ul className="space-y-4">
+                {rows.map((row) => (
+                    <li key={row.id}>
+                        <SpendingRow row={row} />
+                    </li>
+                ))}
+            </ul>
+        </Panel>
     );
 }
 

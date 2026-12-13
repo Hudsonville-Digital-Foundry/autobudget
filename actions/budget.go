@@ -32,6 +32,9 @@ type Budget struct {
 	Cards []models.Card
 	// LastCheckIn is nil until someone records a balance.
 	LastCheckIn *models.CheckIn
+	// Paid is what already left the budget's own bank accounts toward its set-asides' due dates,
+	// by set-aside and due date, from matched transactions.
+	Paid map[int64]map[date.Date]int64
 }
 
 // VisibleBudgets are the household's budgets this person can see: every shared one, and their own
@@ -148,6 +151,11 @@ func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
 		return Budget{}, err
 	}
 
+	b.Paid, err = loadPaid(ctx, b)
+	if err != nil {
+		return Budget{}, err
+	}
+
 	return b, nil
 }
 
@@ -178,7 +186,9 @@ func (b Budget) Input(today date.Date) budget.Input {
 		in.Members = append(in.Members, input)
 	}
 	for _, setAside := range b.SetAsides {
-		in.SetAsides = append(in.SetAsides, SetAsideInput(setAside))
+		input := SetAsideInput(setAside)
+		input.Paid = b.Paid[setAside.ID]
+		in.SetAsides = append(in.SetAsides, input)
 	}
 	for _, card := range b.Cards {
 		in.Cards = append(in.Cards, budget.Card{ID: card.ID, Name: card.Name, CloseDay: card.CloseDay, DueDay: card.DueDay})
@@ -224,11 +234,12 @@ func MemberInput(m models.Member) budget.Member {
 
 func SetAsideInput(s models.SetAside) budget.SetAside {
 	setAside := budget.SetAside{
-		ID:     s.ID,
-		Name:   s.Name,
-		Amount: s.Amount,
-		Repeat: budget.Repeat{Every: s.Every, Unit: budget.Unit(s.Unit), Anchor: s.NextDue},
-		Since:  date.Of(s.CreatedAt),
+		ID:       s.ID,
+		Name:     s.Name,
+		Amount:   s.Amount,
+		Repeat:   budget.Repeat{Every: s.Every, Unit: budget.Unit(s.Unit), Anchor: s.NextDue},
+		Since:    date.Of(s.CreatedAt),
+		Variable: s.Variable,
 	}
 	if s.MemberID != nil {
 		setAside.MemberID = *s.MemberID

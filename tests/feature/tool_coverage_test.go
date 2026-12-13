@@ -16,30 +16,32 @@ import (
 // withoutTools saying why it has none. A new route that has neither fails
 // TestEveryActionHasATool: write its tool in package tools and add it here.
 var toolsFor = map[string][]string{
-	"POST /set-asides":                     {"setasides_create", "setasides_from_schedule"},
-	"PUT /set-asides/{setAside}":           {"setasides_update", "setasides_from_schedule"},
-	"DELETE /set-asides/{setAside}":        {"setasides_archive"},
-	"POST /set-aside-trials":               {"budget_try_change"},
-	"POST /moves":                          {"setasides_move", "cards_move", "loans_move"},
-	"PUT /todos/{todo}":                    {"todos_update"},
-	"POST /check-ins":                      {"checkins_record"},
-	"POST /members":                        {"members_create"},
-	"PUT /members/{member}":                {"members_update"},
-	"DELETE /members/{member}":             {"members_archive"},
-	"PUT /cushion":                         {"cushion_update"},
-	"POST /budgets":                        {"budgets_create"},
-	"PUT /budgets/{budget}":                {"budgets_update"},
-	"DELETE /budgets/{budget}":             {"budgets_archive"},
-	"POST /cards":                          {"cards_create"},
-	"PUT /cards/{card}":                    {"cards_update"},
-	"DELETE /cards/{card}":                 {"cards_archive"},
-	"POST /loans":                          {"loans_create"},
-	"PUT /loans/{loan}":                    {"loans_update"},
-	"DELETE /loans/{loan}":                 {"loans_archive"},
-	"PUT /debt-settings":                   {"debts_update_settings"},
-	"PUT /bank-accounts/{account}":         {"accounts_link"},
-	"PUT /bank-accounts/{account}/sharing": {"accounts_share"},
-	"POST /bank-syncs":                     {"accounts_sync"},
+	"POST /set-asides":                        {"setasides_create", "setasides_from_schedule"},
+	"PUT /set-asides/{setAside}":              {"setasides_update", "setasides_from_schedule"},
+	"DELETE /set-asides/{setAside}":           {"setasides_archive"},
+	"POST /set-aside-trials":                  {"budget_try_change"},
+	"POST /moves":                             {"setasides_move", "cards_move", "loans_move"},
+	"PUT /todos/{todo}":                       {"todos_update"},
+	"POST /check-ins":                         {"checkins_record"},
+	"POST /members":                           {"members_create"},
+	"PUT /members/{member}":                   {"members_update"},
+	"DELETE /members/{member}":                {"members_archive"},
+	"PUT /cushion":                            {"cushion_update"},
+	"POST /budgets":                           {"budgets_create"},
+	"PUT /budgets/{budget}":                   {"budgets_update"},
+	"DELETE /budgets/{budget}":                {"budgets_archive"},
+	"POST /cards":                             {"cards_create"},
+	"PUT /cards/{card}":                       {"cards_update"},
+	"DELETE /cards/{card}":                    {"cards_archive"},
+	"POST /loans":                             {"loans_create"},
+	"PUT /loans/{loan}":                       {"loans_update"},
+	"DELETE /loans/{loan}":                    {"loans_archive"},
+	"PUT /debt-settings":                      {"debts_update_settings"},
+	"PUT /bank-accounts/{account}":            {"accounts_link"},
+	"PUT /bank-accounts/{account}/sharing":    {"accounts_share"},
+	"POST /bank-syncs":                        {"accounts_sync"},
+	"PUT /transactions/{transaction}/matches": {"spending_match"},
+	"DELETE /match-rules/{rule}":              {"spending_delete_rule"},
 }
 
 var withoutTools = map[string]string{
@@ -110,7 +112,7 @@ func TestEveryActionHasATool(t *testing.T) {
 
 func TestToolsFollowTheNamingRule(t *testing.T) {
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
-	areas := []string{"budget", "budgets", "cards", "accounts", "setasides", "checkins", "members", "cushion", "loans", "debts", "todos"}
+	areas := []string{"budget", "budgets", "cards", "accounts", "setasides", "checkins", "members", "cushion", "loans", "debts", "todos", "spending"}
 	names := map[string]bool{}
 	for _, tool := range tools.All() {
 		if names[tool.Name] {

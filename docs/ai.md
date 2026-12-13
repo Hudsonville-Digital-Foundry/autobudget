@@ -37,11 +37,13 @@ For a tighter fence, let only [Anthropic's outbound IP addresses](https://platfo
 | `members_list`, `members_create`, `members_update`, `members_archive` | Paychecks and pay schedules, including whether pay varies and how its deposits read at the bank. |
 | `members_pay_history` | What a paycheck that varies has come to: each check, the range, and a safe take-home. |
 | `cushion_update` | Sets the cushion, or puts it back to one month of bills. |
-| `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays by autopay, with rates, rewards, and any balance carried. Charge a bill to one with `setasides_update` and `card_id`. |
+| `cards_list`, `cards_create`, `cards_update`, `cards_archive` | Credit cards a budget pays by autopay, with rates, rewards, and any balance carried. Charge a bill to one with `setasides_update` and `card_id`, and let other budgets' bills go on it with `shared_with`. |
+| `setasides_move`, `cards_move`, `loans_move` | Move a bill, goal, card, or loan to another budget, keeping everything about it. Says what else changed and any to-do it left. |
+| `todos_list`, `todos_update` | The to-dos moving things leaves, such as switching which account pays a bill, and ticking them off. |
 | `loans_list`, `loans_create`, `loans_update`, `loans_archive` | Loans a budget pays, pay-later plans, and loans taken from a paycheck such as a 401(k) loan, debt management plans, with payoff dates and interest left. See [Debts](debts.md). |
 | `debts_report`, `debts_update_settings` | Insights on loans and cards that carry a balance, payoff orders, and the budget's credit band and extra toward debts. |
 | `accounts_list`, `accounts_list_transactions` | Your bank accounts and any shared with you, and their recent transactions from bank sync, with search. |
-| `accounts_link`, `accounts_share`, `accounts_sync` | Make a bank account check in a budget after each sync, share it with the household, or sync now. |
+| `accounts_link`, `accounts_share`, `accounts_sync` | Set the budgets a bank account checks in after each sync, share it with the household, or sync now. |
 | `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, their direct-deposit splits, and any fixed bills amounts. |
 
 Amounts go in and come out as dollars, such as `"612.00"`.

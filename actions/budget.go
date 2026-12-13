@@ -27,7 +27,8 @@ type Budget struct {
 	// Fixed are the members' set amounts toward the shared set-asides, in cents, by member ID.
 	Fixed     map[int64]int64
 	SetAsides []models.SetAside
-	// Cards are the credit cards the account pays off.
+	// Cards are the credit cards the budget's bills can go on: the ones its account pays off, and
+	// ones another budget pays that it shares.
 	Cards []models.Card
 	// LastCheckIn is nil until someone records a balance.
 	LastCheckIn *models.CheckIn
@@ -126,8 +127,17 @@ func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
 		return Budget{}, err
 	}
 
-	b.Cards, err = model.Query[models.Card]().WhereEq("budget_id", account.ID).WhereNull("archived_at").OrderBy("id").Get(ctx)
+	b.Cards, err = model.Query[models.Card]().WhereNull("archived_at").
+		WhereGroup(func(q *model.Builder[models.Card]) *model.Builder[models.Card] {
+			return q.WhereEq("budget_id", account.ID).OrWhereGroup(func(q *model.Builder[models.Card]) *model.Builder[models.Card] {
+				return q.WhereIn("id", db.Table("budget_cards").WhereEq("budget_id", account.ID).Select("card_id"))
+			})
+		}).
+		OrderBy("id").Get(ctx)
 	if err != nil {
+		return Budget{}, err
+	}
+	if err := withSharedWith(ctx, b.Cards); err != nil {
 		return Budget{}, err
 	}
 

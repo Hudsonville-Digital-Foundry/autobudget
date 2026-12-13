@@ -1,4 +1,4 @@
-// Package bankaccounts links a bank account to the budget it keeps up to date.
+// Package bankaccounts links a bank account to the budgets it keeps up to date.
 package bankaccounts
 
 import (
@@ -9,9 +9,9 @@ import (
 	"autobudget/models"
 )
 
-// Form is the budget to check in after each sync, or null for none.
+// Form is the budgets to check in after each sync, or none.
 type Form struct {
-	BudgetID *int64 `json:"budget_id"`
+	BudgetIDs []int64 `json:"budget_ids"`
 }
 
 func Update(r *web.Request) *web.Response {
@@ -28,12 +28,16 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return problems.Response(err)
 	}
-	if _, err := actions.LinkBankAccount(r, user, account, form.BudgetID); err != nil {
+	account, err = actions.LinkBankAccount(r, user, account, form.BudgetIDs)
+	if err != nil {
 		return problems.Response(err)
 	}
-	if form.BudgetID == nil {
-		return web.Back().With("status", account.Name+" no longer checks in a budget.")
+	switch len(account.BudgetIDs) {
+	case 0:
+		return web.Back().With("status", account.Name+" no longer keeps a budget up to date.")
+	case 1:
+		return web.Back().With("status", account.Name+" keeps its budget up to date after each sync.")
+	default:
+		return web.Back().With("status", account.Name+" keeps its budgets up to date, split by what each needs.")
 	}
-
-	return web.Back().With("status", account.Name+" now checks in its budget after each sync.")
 }

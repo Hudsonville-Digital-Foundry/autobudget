@@ -60,7 +60,7 @@ var budgetArgument = map[string]any{
 
 // All is every tool, in a stable order.
 func All() []Tool {
-	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), debtTools(), accountTools(), householdTools())
+	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), debtTools(), accountTools(), moveTools(), householdTools())
 	for i, tool := range all {
 		if !tool.Household {
 			properties, _ := tool.Schema["properties"].(map[string]any)
@@ -124,24 +124,31 @@ func budgetOf(ctx context.Context, call Call) (models.Budget, error) {
 		return models.Budget{}, err
 	}
 
+	return findBudget(ctx, call.User, input.Budget, "budget")
+}
+
+// findBudget finds the budget an argument names by ID or name, or the person's first when it's
+// left out.
+func findBudget(ctx context.Context, user *models.User, value jsontext.Value, argument string) (models.Budget, error) {
 	var (
 		account models.Budget
 		id      int64
 		name    string
+		err     error
 	)
 	switch {
-	case len(input.Budget) == 0 || string(input.Budget) == "null":
-		account, err = actions.CurrentBudget(ctx, call.User, 0)
-	case json.Unmarshal(input.Budget, &id) == nil:
-		account, err = actions.FindBudget(ctx, call.User, id)
-	case json.Unmarshal(input.Budget, &name) == nil:
+	case len(value) == 0 || string(value) == "null":
+		account, err = actions.CurrentBudget(ctx, user, 0)
+	case json.Unmarshal(value, &id) == nil:
+		account, err = actions.FindBudget(ctx, user, id)
+	case json.Unmarshal(value, &name) == nil:
 		if id, convErr := strconv.ParseInt(name, 10, 64); convErr == nil {
-			account, err = actions.FindBudget(ctx, call.User, id)
+			account, err = actions.FindBudget(ctx, user, id)
 		} else {
-			account, err = actions.FindBudgetNamed(ctx, call.User, name)
+			account, err = actions.FindBudgetNamed(ctx, user, name)
 		}
 	default:
-		return account, InvalidInput("budget is an ID or a name")
+		return account, InvalidInput(argument + " is an ID or a name")
 	}
 	if errors.Is(err, actions.ErrNotFound) {
 		return account, &Error{Kind: KindNotFound, Message: "No budget matches that. budgets_list shows them."}

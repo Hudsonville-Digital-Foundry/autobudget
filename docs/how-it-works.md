@@ -41,6 +41,20 @@ Two more things keep a varying paycheck steady:
 
 A household can run more than one account this way, such as the bills account, a house escrow account, or one person's own money. Each is a budget with its own set-asides, cushion, and check-ins. The paychecks belong to the household, and each budget lists the ones that pay into it; a shared set-aside splits only across those. A budget marked "only I can see it" is private to the login that made it. The household always keeps one budget everyone can see.
 
+## Moving things between budgets
+
+A bill, goal, card, or loan can move to another budget with everything about it kept, from its edit dialog or the Loans and cards page:
+
+- A bill or goal keeps its card, and the loan it pays moves with it. If the paycheck that pays it alone doesn't pay into the new budget, it becomes shared there. If the new budget doesn't use its card yet, the card is shared with it, since the bill is still charged there.
+- A card moves to the budget whose account pays its autopay from then on. Its bills can come along, or stay where they are, with the card shared with their budget so they stay on it.
+- A loan brings the bill that pays it, and a debt management plan the closed cards in it.
+
+Moving something in Autobudget doesn't change anything at the bank, so a move leaves a to-do on the home page, such as "Switch Netflix to pay from Checking" or "Switch the Visa autopay to pay from Checking". A goal's to-do is to transfer what's saved for it. Tick each one off once it's done. A to-do for a private budget is its owner's alone.
+
+## Cards shared across budgets
+
+A card can carry bills from several budgets. The budget it's in pays its autopay, and in its edit form other budgets can be allowed to put bills on it. Each budget plans only for its own bills on the card, around the card's statement and autopay dates. A balance the card carries counts once, in the budget that pays it.
+
 ## Direct-deposit splits
 
 When part of a paycheck lands in a budget's account by itself, give that paycheck's direct-deposit split on the budget. The plan counts the split as arriving every payday: catch-up is only what has to be transferred by hand on top, and a split above the steady transfer puts the account ahead. When a split no longer matches the steady transfer, the home page says to raise or lower it to that amount.
@@ -82,7 +96,10 @@ After a payday, enter what the account holds. The plan starts from that number, 
 
 ## Bank sync
 
-A budget can keep its own balance current. Connect a bank through [SimpleFIN Bridge](https://bridge.simplefin.org) in Settings > Bank sync by pasting a setup token, then pick the budget each account keeps up to date. Every six hours or so Autobudget reads balances and the last few days of transactions, and checks each linked budget in on its own. That's what lets the direct-deposit splits do the work with nobody typing a balance.
+A budget can keep its own balance current. Connect a bank through [SimpleFIN Bridge](https://bridge.simplefin.org) in Settings > Bank sync by pasting a setup token, then tick the budgets each account keeps up to date. Every six hours or so Autobudget reads balances and the last few days of transactions, and checks each linked budget in on its own. That's what lets the direct-deposit splits do the work with nobody typing a balance.
+
+- A budget can follow several accounts, and its balance is its share of each, added up.
+- An account can keep several budgets up to date, such as a checking account that holds both the bills money and the house escrow. Its balance is split in proportion to what each budget needs that day: what it would have to hold to be on track, with no catch-up. When none needs anything, they split it evenly. So a budget with its own account behaves just as before, and when a shared account runs low, each budget sharing it shows its part.
 
 - The check-in is for the end of the day before the bank's balance date: the bank balance less anything that posted that day. A check-in means the end of a day, after that day's payday, so a balance read before this morning's deposit landed would otherwise count it twice or miss it.
 - A check-in a person enters wins. Bank sync skips a budget that someone checked in that day or later, and replaces its own check-in for the same day instead of adding another.

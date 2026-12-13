@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"go.laravel.com/date"
@@ -32,6 +33,8 @@ type CardDetails struct {
 	BankAccountID  *int64
 	// DebtPlanID is the debt management plan (a debt_plan loan) the card is enrolled in.
 	DebtPlanID *int64
+	// SharedWith are other budgets whose bills can go on it. Nil leaves them as they are.
+	SharedWith []int64
 }
 
 func (d CardDetails) Check() error {
@@ -91,7 +94,7 @@ func CardDetailsOf(c models.Card) CardDetails {
 	return CardDetails{
 		Name: c.Name, CloseDay: c.CloseDay, DueDay: c.DueDay, Rewards: c.Rewards, AnnualFee: c.AnnualFee, CreditLimit: c.CreditLimit,
 		Rate: c.Rate, PromoRate: c.PromoRate, PromoEndsOn: c.PromoEndsOn, CarriesBalance: c.CarriesBalance, Balance: c.Balance,
-		Payment: c.Payment, BankAccountID: c.BankAccountID, DebtPlanID: c.DebtPlanID,
+		Payment: c.Payment, BankAccountID: c.BankAccountID, DebtPlanID: c.DebtPlanID, SharedWith: c.SharedWith,
 	}
 }
 
@@ -125,17 +128,30 @@ func CreateCard(ctx context.Context, user *models.User, b Budget, d CardDetails)
 		return models.Card{}, err
 	}
 
+	shared, err := sharedBudgets(ctx, user, b.Budget.ID, d.SharedWith)
+	if err != nil {
+		return models.Card{}, err
+	}
+
 	values := d.values()
 	values["budget_id"] = b.Budget.ID
 	now := date.Now(ctx)
 	values["created_at"], values["updated_at"] = now, now
-	id, err := db.Table("cards").InsertGetID(ctx, values)
+	var id int64
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		id, err = db.Table("cards").InsertGetID(ctx, values)
+		if err != nil {
+			return err
+		}
+
+		return shareCard(ctx, user, id, shared)
+	})
 	if err != nil {
 		return models.Card{}, err
 	}
 	live.Changed(ctx, b.Budget, "added a card")
 
-	return model.Find[models.Card](ctx, id)
+	return FindCardByID(ctx, id)
 }
 
 func UpdateCard(ctx context.Context, user *models.User, c models.Card, d CardDetails) (models.Card, error) {
@@ -149,14 +165,145 @@ func UpdateCard(ctx context.Context, user *models.User, c models.Card, d CardDet
 		return c, err
 	}
 
+	var shared []int64
+	if d.SharedWith != nil {
+		var err error
+		if shared, err = sharedBudgets(ctx, user, c.BudgetID, d.SharedWith); err != nil {
+			return c, err
+		}
+	}
+
 	values := d.values()
 	values["updated_at"] = date.Now(ctx)
-	if _, err := db.Table("cards").WhereEq("id", c.ID).Update(ctx, values); err != nil {
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := db.Table("cards").WhereEq("id", c.ID).Update(ctx, values); err != nil {
+			return err
+		}
+		if d.SharedWith == nil {
+			return nil
+		}
+
+		return shareCard(ctx, user, c.ID, shared)
+	})
+	if err != nil {
 		return c, err
 	}
-	changedBudget(ctx, c.BudgetID, "updated a card")
+	// Sharing changes other budgets too, so every page hears of it.
+	if home, err := model.Find[models.Budget](ctx, c.BudgetID); err == nil && home.OwnerUserID == nil {
+		live.HouseholdWide(ctx, home.HouseholdID, "updated a card")
+	} else {
+		changedBudget(ctx, c.BudgetID, "updated a card")
+	}
 
-	return model.Find[models.Card](ctx, c.ID)
+	return FindCardByID(ctx, c.ID)
+}
+
+// sharedBudgets checks the other budgets a card is shared with: ones this person can see, apart
+// from the budget that pays it.
+func sharedBudgets(ctx context.Context, user *models.User, home int64, ids []int64) ([]int64, error) {
+	visible := []int64{}
+	if user != nil {
+		var err error
+		if visible, err = visibleBudgetIDs(ctx, user); err != nil {
+			return nil, err
+		}
+	}
+	shared := []int64{}
+	for _, id := range ids {
+		if id == home || slices.Contains(shared, id) {
+			continue
+		}
+		if !slices.Contains(visible, id) {
+			return nil, &Problem{"shared_with", "Pick budgets you can see."}
+		}
+		shared = append(shared, id)
+	}
+
+	return shared, nil
+}
+
+// shareCard sets the other budgets whose bills can go on a card, among the ones this person can
+// see; sharing with someone's private budget stays as it is. Bills in a budget it's no longer
+// shared with are paid from that budget's account directly.
+func shareCard(ctx context.Context, user *models.User, cardID int64, budgetIDs []int64) error {
+	visible := []int64{}
+	if user != nil {
+		var err error
+		if visible, err = visibleBudgetIDs(ctx, user); err != nil {
+			return err
+		}
+	}
+	card, err := model.Find[models.Card](ctx, cardID)
+	if err != nil {
+		return err
+	}
+	now := date.Now(ctx)
+	leaving := []int64{}
+	for _, id := range visible {
+		if id != card.BudgetID && !slices.Contains(budgetIDs, id) {
+			leaving = append(leaving, id)
+		}
+	}
+	if len(leaving) > 0 {
+		_, err := db.Table("set_asides").WhereEq("card_id", cardID).WhereIn("budget_id", leaving).Update(ctx, db.Values{"card_id": nil, "updated_at": now})
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := db.Table("budget_cards").WhereEq("card_id", cardID).WhereIn("budget_id", visible).Delete(ctx); err != nil {
+		return err
+	}
+	for _, id := range budgetIDs {
+		row := db.Values{"budget_id": id, "card_id": cardID, "created_at": now, "updated_at": now}
+		if err := db.Table("budget_cards").Insert(ctx, row); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// withSharedWith fills in the other budgets each card is shared with.
+func withSharedWith(ctx context.Context, cards []models.Card) error {
+	type link struct {
+		BudgetID int64 `db:"budget_id"`
+		CardID   int64 `db:"card_id"`
+	}
+	ids := []int64{}
+	for _, c := range cards {
+		ids = append(ids, c.ID)
+	}
+	byCard := map[int64][]int64{}
+	if len(ids) > 0 {
+		rows, err := db.Table("budget_cards").Select("budget_id", "card_id").WhereIn("card_id", ids).
+			WhereIn("budget_id", db.Table("budgets").WhereNull("archived_at").Select("id")).OrderBy("budget_id").Get[link](ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			byCard[row.CardID] = append(byCard[row.CardID], row.BudgetID)
+		}
+	}
+	for i := range cards {
+		cards[i].SharedWith = byCard[cards[i].ID]
+		if cards[i].SharedWith == nil {
+			cards[i].SharedWith = []int64{}
+		}
+	}
+
+	return nil
+}
+
+// FindCardByID reads a card with the budgets it's shared with.
+func FindCardByID(ctx context.Context, id int64) (models.Card, error) {
+	card, err := model.Find[models.Card](ctx, id)
+	if err != nil {
+		return card, err
+	}
+	cards := []models.Card{card}
+	err = withSharedWith(ctx, cards)
+
+	return cards[0], err
 }
 
 // checkDebtPlan makes sure a card goes into a debt management plan of its own budget, and that no
@@ -218,7 +365,11 @@ func FindCard(ctx context.Context, user *models.User, id int64) (models.Card, Bu
 	if err != nil {
 		return card, Budget{}, err
 	}
+	cards := []models.Card{card}
+	if err := withSharedWith(ctx, cards); err != nil {
+		return card, Budget{}, err
+	}
 	b, err := LoadBudget(ctx, account)
 
-	return card, b, err
+	return cards[0], b, err
 }

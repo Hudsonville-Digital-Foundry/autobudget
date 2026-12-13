@@ -1,6 +1,6 @@
 import { Form, router } from '@inertiajs/react';
 
-import { Button, Cell, Checkbox, Field, PageHeader, Panel, Select, Table, inputClass } from '@/components/ui';
+import { Button, Cell, Checkbox, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { money } from '@/lib/format';
 import type { Budget } from '@/types';
@@ -13,7 +13,7 @@ interface BankAccount {
     balance: number;
     available: number | null;
     balance_at: string;
-    budget_id: number | null;
+    budget_ids: number[];
     shared: boolean;
 }
 
@@ -32,7 +32,7 @@ export default function Banks({ connections, budgets }: { connections: Connectio
         <AppLayout title="Bank sync">
             <PageHeader
                 title="Bank sync"
-                description="Link a budget to its bank account and it checks itself in every few hours, so its balance stays current without anyone typing it."
+                description="Link each budget to its bank accounts and it checks itself in every few hours, so its balance stays current without anyone typing it. When one account holds money for several budgets, they share its balance by what each needs."
             />
             <div className="space-y-6">
                 {connections.map((connection) => (
@@ -97,26 +97,42 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                                             : `${(account.balance / 100).toFixed(2)} ${account.currency}`}
                                     </Cell>
                                     <Cell>
-                                        <Select
-                                            aria-label={`Budget ${account.name} keeps up to date`}
-                                            value={account.budget_id ?? ''}
-                                            onChange={(e) =>
-                                                router.put(
-                                                    `/bank-accounts/${account.id}`,
-                                                    {
-                                                        budget_id: e.target.value ? Number(e.target.value) : null,
-                                                    },
-                                                    { preserveScroll: true },
-                                                )
-                                            }
-                                        >
-                                            <option value="">No budget</option>
-                                            {budgets.map((budget) => (
-                                                <option key={budget.id} value={budget.id}>
-                                                    {budget.name}
-                                                </option>
-                                            ))}
-                                        </Select>
+                                        {budgets.length === 0 ? (
+                                            <span className="text-sm text-muted-foreground">No budgets</span>
+                                        ) : (
+                                            <fieldset
+                                                aria-label={`Budgets ${account.name} keeps up to date`}
+                                                className="space-y-1"
+                                            >
+                                                {budgets.map((budget) => {
+                                                    const linked = account.budget_ids.includes(budget.id);
+                                                    return (
+                                                        <label
+                                                            key={budget.id}
+                                                            className="flex items-center gap-2 text-sm"
+                                                        >
+                                                            <Checkbox
+                                                                checked={linked}
+                                                                onChange={() =>
+                                                                    router.put(
+                                                                        `/bank-accounts/${account.id}`,
+                                                                        {
+                                                                            budget_ids: linked
+                                                                                ? account.budget_ids.filter(
+                                                                                      (id) => id !== budget.id,
+                                                                                  )
+                                                                                : [...account.budget_ids, budget.id],
+                                                                        },
+                                                                        { preserveScroll: true },
+                                                                    )
+                                                                }
+                                                            />
+                                                            {budget.name}
+                                                        </label>
+                                                    );
+                                                })}
+                                            </fieldset>
+                                        )}
                                     </Cell>
                                     {connection.mine && (
                                         <Cell>

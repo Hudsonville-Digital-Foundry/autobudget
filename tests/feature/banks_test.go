@@ -107,7 +107,7 @@ func TestALinkedAccountChecksInItsBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_id": b.ID}).AssertRedirectBack()
+	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_ids": []int64{b.ID}}).AssertRedirectBack()
 
 	// The check-in is the end of yesterday: this morning's pay hadn't landed yet.
 	yesterday := date.Today(c.Context()).AddDays(-1)
@@ -129,7 +129,7 @@ func TestAPersonsCheckInWinsOverTheBank(t *testing.T) {
 	b, _ := actions.CurrentBudget(c.Context(), user, 0)
 
 	c.ActingAs(user).From("/").PostJSON("/check-ins", map[string]any{"balance": "3000.00"}).AssertRedirectBack()
-	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_id": b.ID}).AssertRedirectBack()
+	c.ActingAs(user).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_ids": []int64{b.ID}}).AssertRedirectBack()
 
 	c.AssertDatabaseMissing("check_ins", db.Values{"bank_account_id": account.ID})
 }
@@ -145,7 +145,7 @@ func TestBankAccountsArePrivateToWhoeverConnectedThem(t *testing.T) {
 	}
 
 	c.ActingAs(&partner).Get("/settings/banks").AssertOK().AssertDontSee("Checking")
-	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_id": nil}).AssertNotFound()
+	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_ids": []int64{}}).AssertNotFound()
 
 	token := personalToken(t, c, &partner)
 	listed := call(c, token, "accounts_list_transactions", nil)["structuredContent"].(map[string]any)["transactions"].([]any)
@@ -211,11 +211,11 @@ func TestClaudeReadsTransactionsAndLinksAnAccount(t *testing.T) {
 		t.Fatalf("found %v", found)
 	}
 
-	linked := call(c, token, "accounts_link", map[string]any{"account_id": account.ID, "budget_id": b.ID})
+	linked := call(c, token, "accounts_link", map[string]any{"account_id": account.ID, "budget_ids": []int64{b.ID}})
 	if linked["isError"] != false {
 		t.Fatalf("accounts_link failed: %v", linked)
 	}
-	c.AssertDatabaseHas("bank_accounts", db.Values{"id": account.ID, "budget_id": b.ID})
+	c.AssertDatabaseHas("budget_bank_accounts", db.Values{"bank_account_id": account.ID, "budget_id": b.ID})
 
 	listed := call(c, token, "accounts_list", nil)["structuredContent"].(map[string]any)["accounts"].([]any)
 	if len(listed) != 1 || listed[0].(map[string]any)["balance"] != "3400.00" {
@@ -322,8 +322,8 @@ func TestASharedAccountShowsToTheHouseholdButStaysTheConnectorsToManage(t *testi
 
 	// Alex can link it to a budget, sync it, but not unshare or disconnect it.
 	b, _ := actions.CurrentBudget(c.Context(), &partner, 0)
-	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_id": b.ID}).AssertRedirectBack()
-	c.AssertDatabaseHas("bank_accounts", db.Values{"id": account.ID, "budget_id": b.ID})
+	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID), map[string]any{"budget_ids": []int64{b.ID}}).AssertRedirectBack()
+	c.AssertDatabaseHas("budget_bank_accounts", db.Values{"bank_account_id": account.ID, "budget_id": b.ID})
 	c.ActingAs(&partner).From("/settings/banks").PutJSON("/bank-accounts/"+itoa(account.ID)+"/sharing", map[string]any{"shared": false}).AssertInvalid("shared")
 	c.ActingAs(&partner).From("/settings/banks").Delete("/settings/banks/" + itoa(connection.ID)).AssertNotFound()
 	c.TravelTo(c.Now().Add(15 * time.Minute))

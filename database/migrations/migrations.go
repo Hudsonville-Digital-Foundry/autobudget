@@ -19,4 +19,5 @@ var All = []db.Migration{
 	{Name: "2026_12_12_000003_add_variable_pay", Run: addVariablePay},
 	{Name: "2026_12_12_000004_add_bank_account_sharing", Run: addBankAccountSharing},
 	{Name: "2026_12_13_000000_create_live_events_table", Run: createLiveEventsTable},
+	{Name: "2026_12_13_000001_share_across_budgets", Run: shareAcrossBudgets},
 }

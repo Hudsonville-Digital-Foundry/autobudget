@@ -1,8 +1,9 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import CardForm from '@/components/CardForm';
+import MoveDialog, { useBudgets, type MoveKind } from '@/components/MoveDialog';
 import SetAsideFields from '@/components/SetAsideFields';
 import { Badge, Button, Dialog, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -11,7 +12,7 @@ import { money, repeatLabel, shortDate } from '@/lib/format';
 import { postJSON } from '@/lib/http';
 import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
-import type { Card, CardState, Member, SetAside, SetAsideState } from '@/types';
+import type { Card, CardState, Member, SetAside, SetAsideState, SharedProps } from '@/types';
 
 interface Props {
     set_asides: SetAside[];
@@ -33,8 +34,16 @@ interface Editing {
     draft: SetAsideDraft;
 }
 
+interface Moving {
+    kind: MoveKind;
+    id: number;
+    name: string;
+}
+
 export default function SetAsides({ set_asides, states, members, cards, card_states, steady, today }: Props) {
     const [editing, setEditing] = useState<Editing | null>(null);
+    const [moving, setMoving] = useState<Moving | null>(null);
+    const current = usePage<SharedProps>().props.current_budget ?? 0;
     const stateOf = (id: number) => states.find((state) => state.id === id);
     const bills = set_asides.filter((s) => s.kind === 'bill');
     const goals = set_asides.filter((s) => s.kind === 'goal');
@@ -130,11 +139,26 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                 >
                     {list(goals, 'No goals yet. A trip, a gift, a rainy day: add one when you’re ready.')}
                 </Panel>
-                <CardsPanel cards={cards} states={card_states} />
+                <CardsPanel
+                    cards={cards}
+                    states={card_states}
+                    current={current}
+                    onMove={(card) => setMoving({ kind: 'card', id: card.id, name: `the ${card.name} card` })}
+                />
             </div>
             {editing && (
-                <SetAsideDialog editing={editing} members={members} cards={cards} onClose={() => setEditing(null)} />
+                <SetAsideDialog
+                    editing={editing}
+                    members={members}
+                    cards={cards}
+                    onClose={() => setEditing(null)}
+                    onMove={() => {
+                        setMoving({ kind: 'set_aside', id: editing.id, name: editing.draft.name });
+                        setEditing(null);
+                    }}
+                />
             )}
+            {moving && <MoveDialog {...moving} from={current} onClose={() => setMoving(null)} />}
         </AppLayout>
     );
 }
@@ -144,12 +168,15 @@ function SetAsideDialog({
     members,
     cards,
     onClose,
+    onMove,
 }: {
     editing: Editing;
     members: Member[];
     cards: Card[];
     onClose: () => void;
+    onMove: () => void;
 }) {
+    const budgets = useBudgets();
     const [draft, setDraft] = useState(editing.draft);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [comparison, setComparison] = useState<{ before: Totals; after: Totals } | null>(null);
@@ -200,13 +227,20 @@ function SetAsideDialog({
             footer={
                 <div className="flex w-full flex-wrap items-center justify-between gap-2">
                     {editing.id ? (
-                        <Button
-                            variant={confirming ? 'destructive' : 'ghost'}
-                            disabled={busy}
-                            onClick={() => (confirming ? remove() : setConfirming(true))}
-                        >
-                            {confirming ? 'Remove it' : 'Remove'}
-                        </Button>
+                        <div className="flex gap-2">
+                            <Button
+                                variant={confirming ? 'destructive' : 'ghost'}
+                                disabled={busy}
+                                onClick={() => (confirming ? remove() : setConfirming(true))}
+                            >
+                                {confirming ? 'Remove it' : 'Remove'}
+                            </Button>
+                            {budgets.length > 1 && (
+                                <Button variant="ghost" disabled={busy} onClick={onMove}>
+                                    Move to another budget
+                                </Button>
+                            )}
+                        </div>
                     ) : (
                         <span />
                     )}
@@ -245,13 +279,25 @@ function endNote(state: SetAsideState, setAside: SetAside): string {
 const dayLabel = (day: number) => (day >= 31 ? 'the last day' : `day ${day}`);
 
 /** Credit cards this account pays in full by autopay. Bills charged to one leave on its autopay. */
-function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
+function CardsPanel({
+    cards,
+    states,
+    current,
+    onMove,
+}: {
+    cards: Card[];
+    states: CardState[];
+    current: number;
+    onMove: (card: Card) => void;
+}) {
     const [editing, setEditing] = useState<Card | null>(null);
+    const budgets = useBudgets();
+    const budgetName = (id?: number) => budgets.find((budget) => budget.id === id)?.name;
 
     return (
         <Panel
             title="Credit cards"
-            description="Cards this account pays in full by autopay. A bill charged to a card leaves the account on the card's payment day."
+            description="Cards this budget's bills go on, paid in full by autopay. A bill charged to a card leaves the account on the card's payment day."
             actions={
                 !editing && (
                     <Button
@@ -279,6 +325,11 @@ function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
                                 <span className="block text-sm text-muted-foreground">
                                     Closes on {dayLabel(card.close_day)}, autopays on {dayLabel(card.due_day)}
                                 </span>
+                                {card.budget_id !== undefined && card.budget_id !== current && (
+                                    <span className="block text-sm text-muted-foreground">
+                                        Shared: {budgetName(card.budget_id) ?? 'another budget'} pays its autopay
+                                    </span>
+                                )}
                             </span>
                             {state && (
                                 <span className="text-sm tabular-nums max-sm:order-last max-sm:w-full sm:text-right">
@@ -288,9 +339,16 @@ function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
                                     </span>
                                 </span>
                             )}
-                            <Button size="sm" variant="ghost" onClick={() => setEditing(card)}>
-                                Edit
-                            </Button>
+                            <span className="flex gap-1">
+                                <Button size="sm" variant="ghost" onClick={() => setEditing(card)}>
+                                    Edit
+                                </Button>
+                                {budgets.length > 1 && card.budget_id === current && (
+                                    <Button size="sm" variant="ghost" onClick={() => onMove(card)}>
+                                        Move
+                                    </Button>
+                                )}
+                            </span>
                         </li>
                     );
                 })}

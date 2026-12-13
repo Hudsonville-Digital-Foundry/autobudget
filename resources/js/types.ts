@@ -88,6 +88,18 @@ export interface Card {
     bank_account_id?: number | null;
     /** The debt management plan (a loan) the card is enrolled in; the card is closed. */
     debt_plan_id?: number | null;
+    /** The budget whose account pays its autopay. */
+    budget_id?: number;
+    /** Other budgets whose bills can go on it. */
+    shared_with?: number[];
+}
+
+/** Something to do at the bank after moving a bill or card to another budget. */
+export interface Todo {
+    id: number;
+    budget_id: number | null;
+    text: string;
+    done_at: string | null;
 }
 
 export type DebtKind =

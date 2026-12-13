@@ -29,6 +29,7 @@ import (
 	"autobudget/handlers/loans"
 	"autobudget/handlers/logins"
 	"autobudget/handlers/members"
+	"autobudget/handlers/moves"
 	"autobudget/handlers/passwords"
 	"autobudget/handlers/resetpasswords"
 	"autobudget/handlers/sessions"
@@ -40,6 +41,7 @@ import (
 	"autobudget/handlers/singlesignon"
 	"autobudget/handlers/singlesignonconfirmations"
 	"autobudget/handlers/singlesignonlinks"
+	"autobudget/handlers/todos"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -70,6 +72,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/set-asides/{setAside}", setasides.Update)
 		route.Delete("/set-asides/{setAside}", setasides.Destroy)
 		route.Post("/set-aside-trials", setasidetrials.Store)
+		route.Post("/moves", moves.Store)
+		route.Put("/todos/{todo}", todos.Update)
 
 		route.Get("/forecast", forecast.Show)
 

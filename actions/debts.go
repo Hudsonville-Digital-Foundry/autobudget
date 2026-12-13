@@ -390,7 +390,8 @@ func DebtsFor(ctx context.Context, b Budget) (Debts, error) {
 		in.Debts = append(in.Debts, debt)
 	}
 	for _, c := range b.Cards {
-		if !c.CarriesBalance || c.DebtPlanID != nil {
+		// A shared card's balance counts in the budget that pays it.
+		if !c.CarriesBalance || c.DebtPlanID != nil || c.BudgetID != b.Budget.ID {
 			continue
 		}
 		balance := ptrOr(c.Balance)

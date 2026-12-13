@@ -20,6 +20,8 @@ var toolsFor = map[string][]string{
 	"PUT /set-asides/{setAside}":           {"setasides_update", "setasides_from_schedule"},
 	"DELETE /set-asides/{setAside}":        {"setasides_archive"},
 	"POST /set-aside-trials":               {"budget_try_change"},
+	"POST /moves":                          {"setasides_move", "cards_move", "loans_move"},
+	"PUT /todos/{todo}":                    {"todos_update"},
 	"POST /check-ins":                      {"checkins_record"},
 	"POST /members":                        {"members_create"},
 	"PUT /members/{member}":                {"members_update"},
@@ -107,7 +109,7 @@ func TestEveryActionHasATool(t *testing.T) {
 
 func TestToolsFollowTheNamingRule(t *testing.T) {
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
-	areas := []string{"budget", "budgets", "cards", "accounts", "setasides", "checkins", "members", "cushion", "loans", "debts"}
+	areas := []string{"budget", "budgets", "cards", "accounts", "setasides", "checkins", "members", "cushion", "loans", "debts", "todos"}
 	names := map[string]bool{}
 	for _, tool := range tools.All() {
 		if names[tool.Name] {

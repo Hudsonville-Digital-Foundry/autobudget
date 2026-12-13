@@ -54,6 +54,9 @@ func BankConnections(ctx context.Context, user *models.User) ([]BankConnection, 
 		if err != nil {
 			return nil, err
 		}
+		if err := withBudgetIDs(ctx, user, accounts); err != nil {
+			return nil, err
+		}
 		if own {
 			mine = append(mine, BankConnection{BankConnection: connection, Mine: true, ConnectedBy: user.Name, Accounts: accounts})
 			continue
@@ -205,16 +208,16 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 		}
 	}
 
+	synced := []int64{}
 	for _, remote := range accounts {
 		account, err := saveBankAccount(ctx, connection.ID, remote, loc)
 		if err != nil {
 			return err
 		}
-		if account.BudgetID != nil {
-			if err := checkInFromBank(ctx, account); err != nil {
-				return err
-			}
-		}
+		synced = append(synced, account.ID)
+	}
+	if err := checkInBudgetsOf(ctx, synced); err != nil {
+		return err
 	}
 
 	if err := learnPayFromBank(ctx, connection); err != nil {
@@ -331,57 +334,6 @@ func remoteIDs(transactions []simplefin.Transaction) []string {
 	return ids
 }
 
-// checkInFromBank records a linked budget's balance at the end of the day before the bank's
-// balance date: the balance less what posted that day. Check-ins mean the end of a day, after that
-// day's payday, so a balance read at noon would otherwise miss a deposit still to come. A check-in
-// a person entered for that day or later wins.
-func checkInFromBank(ctx context.Context, account models.BankAccount) error {
-	budgetModel, err := model.Query[models.Budget]().WhereEq("id", *account.BudgetID).WhereNull("archived_at").First(ctx)
-	if db.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	b, err := LoadBudget(ctx, budgetModel)
-	if err != nil {
-		return err
-	}
-
-	day := date.Of(account.BalanceAt.In(b.Location()))
-	on := day.AddDays(-1)
-	if today := b.Today(ctx); on.After(today) {
-		on = today
-	}
-	var postedThatDay int64
-	transactions, err := model.Query[models.BankTransaction]().WhereEq("bank_account_id", account.ID).WhereEq("pending", false).WhereEq("posted_on", day).Get(ctx)
-	if err != nil {
-		return err
-	}
-	for _, t := range transactions {
-		postedThatDay += t.Amount
-	}
-
-	byPerson, err := db.Table("check_ins").WhereEq("budget_id", budgetModel.ID).WhereNull("bank_account_id").Where("on_date", ">=", on).Count(ctx)
-	if err != nil || byPerson > 0 {
-		return err
-	}
-
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := db.Table("check_ins").WhereEq("budget_id", budgetModel.ID).WhereNotNull("bank_account_id").Where("on_date", ">=", on).Delete(ctx); err != nil {
-			return err
-		}
-		b, err := LoadBudget(ctx, budgetModel)
-		if err != nil {
-			return err
-		}
-		note := "From bank sync: " + strings.TrimSpace(account.Bank+" "+account.Name)
-		_, _, err = recordCheckIn(ctx, b, nil, &account.ID, account.Balance-postedThatDay, on, &note)
-
-		return err
-	})
-}
-
 // FindBankAccount finds a bank account this person may see: one of their own, or one someone else
 // in the household shared.
 func FindBankAccount(ctx context.Context, user *models.User, id int64) (models.BankAccount, error) {
@@ -396,8 +348,13 @@ func FindBankAccount(ctx context.Context, user *models.User, id int64) (models.B
 	if db.IsNotFound(err) {
 		return account, ErrNotFound
 	}
+	if err != nil {
+		return account, err
+	}
+	accounts := []models.BankAccount{account}
+	err = withBudgetIDs(ctx, user, accounts)
 
-	return account, err
+	return accounts[0], err
 }
 
 // ShareBankAccount shows an account to everyone in the household, or only to the person who
@@ -416,38 +373,6 @@ func ShareBankAccount(ctx context.Context, user *models.User, account models.Ban
 	}
 
 	return account, err
-}
-
-// LinkBankAccount makes a bank account check in a budget the person can see after each sync, or
-// stops it with nil. A budget follows one bank account, so linking takes the budget from any
-// other account, and the budget checks in right away from the last sync.
-func LinkBankAccount(ctx context.Context, user *models.User, account models.BankAccount, budgetID *int64) (models.BankAccount, error) {
-	if budgetID != nil {
-		if _, err := FindBudget(ctx, user, *budgetID); err != nil {
-			return account, &Problem{"budget_id", "Pick one of your budgets."}
-		}
-	}
-
-	err := db.Transaction(ctx, func(ctx context.Context) error {
-		if budgetID != nil {
-			if _, err := db.Table("bank_accounts").WhereEq("budget_id", *budgetID).WhereNe("id", account.ID).Update(ctx, db.Values{"budget_id": nil, "updated_at": date.Now(ctx)}); err != nil {
-				return err
-			}
-		}
-		account.BudgetID = budgetID
-		_, err := db.Table("bank_accounts").WhereEq("id", account.ID).Update(ctx, db.Values{"budget_id": budgetID, "updated_at": date.Now(ctx)})
-
-		return err
-	})
-	if err != nil {
-		return account, err
-	}
-	live.HouseholdWide(ctx, user.HouseholdID, "")
-	if budgetID == nil {
-		return account, nil
-	}
-
-	return account, checkInFromBank(ctx, account)
 }
 
 // BankTransaction is a transaction with the account it's in.

@@ -1,8 +1,9 @@
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { Eye, Hand, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui';
+import { followTo, setFollowing, useFollowAlong, useFollowed } from '@/lib/follow';
 import { postJSON } from '@/lib/http';
 import { live, usePresence, type Change, type Person, type Signal } from '@/lib/live';
 import { cn } from '@/lib/utils';
@@ -19,29 +20,6 @@ const pageNames: [string, string][] = [
 
 export function pageName(path: string): string {
     return pageNames.find(([prefix]) => path.startsWith(prefix))?.[1] ?? 'Home';
-}
-
-/* Following someone keeps this tab on whatever page they open. It lasts until they leave or
- * the person following goes somewhere on their own. */
-let following: number | null = null;
-const followListeners = new Set<() => void>();
-
-function setFollowing(userId: number | null) {
-    following = userId;
-    followListeners.forEach((listener) => listener());
-}
-
-function useFollowing(): number | null {
-    return useSyncExternalStore(
-        (listener) => {
-            followListeners.add(listener);
-            return () => {
-                followListeners.delete(listener);
-            };
-        },
-        () => following,
-        () => null,
-    );
 }
 
 /**
@@ -96,8 +74,10 @@ export function Together() {
 
 function PersonRow({ person, onDone }: { person: Person; onDone: () => void }) {
     const [sent, setSent] = useState(false);
-    const path = usePage().url.split('?')[0];
+    const { url, props } = usePage<SharedProps>();
+    const path = url.split('?')[0];
     const together = path === person.page;
+    const followsMe = person.following === props.auth.user?.id;
 
     const highFive = async () => {
         await postJSON('/high-fives', { to: person.user_id });
@@ -112,7 +92,11 @@ function PersonRow({ person, onDone }: { person: Person; onDone: () => void }) {
                 <div className="min-w-0">
                     <p className="text-sm font-medium">{person.name}</p>
                     <p className="text-xs text-muted-foreground">
-                        {together ? 'Here on this page with you' : `Looking at ${pageName(person.page)}`}
+                        {followsMe
+                            ? 'Following along with you'
+                            : together
+                              ? 'Here on this page with you'
+                              : `Looking at ${pageName(person.page)}`}
                     </p>
                 </div>
             </div>
@@ -121,6 +105,7 @@ function PersonRow({ person, onDone }: { person: Person; onDone: () => void }) {
                     size="sm"
                     variant="outline"
                     className="flex-1"
+                    disabled={followsMe}
                     onClick={() => {
                         setFollowing(person.user_id);
                         if (!together) followTo(person.page);
@@ -152,37 +137,14 @@ function Avatar({ person, large = false }: { person: Person; large?: boolean }) 
     );
 }
 
-let followVisit = false;
-
-function followTo(page: string) {
-    followVisit = true;
-    router.visit(page, { preserveScroll: false, onFinish: () => (followVisit = false) });
-}
-
 /**
- * While following someone, goes wherever they go, with a quiet bar saying so. Going somewhere on
- * your own, or them leaving, ends it.
+ * While following someone, goes wherever they go (the page, the budget, the open window and the
+ * part of the page in view), with a quiet bar saying so. Going somewhere on your own, or them
+ * leaving, ends it.
  */
 export function FollowAlong() {
-    const people = usePresence();
-    const followingId = useFollowing();
-    const path = usePage().url.split('?')[0];
-    const person = people.find((someone) => someone.user_id === followingId);
-
-    useEffect(() => {
-        if (followingId === null) return;
-        if (!person) {
-            setFollowing(null);
-            return;
-        }
-        if (person.page !== path) followTo(person.page);
-    }, [followingId, person?.page]);
-
-    useEffect(() => {
-        return router.on('navigate', () => {
-            if (!followVisit && following !== null && person && person.page !== location.pathname) setFollowing(null);
-        });
-    }, [person?.page]);
+    const person = useFollowed();
+    const { privateBudget } = useFollowAlong(person);
 
     if (!person) return null;
 
@@ -192,6 +154,7 @@ export function FollowAlong() {
                 <Eye className="size-4 text-primary" />
                 <span>
                     Following {person.name} on {pageName(person.page)}
+                    {privateBudget && <span className="text-muted-foreground"> (in a budget only they can see)</span>}
                 </span>
                 <button
                     type="button"

@@ -15,6 +15,21 @@ type Person struct {
 	UserID int64  `json:"user_id"`
 	Name   string `json:"name"`
 	Page   string `json:"page"`
+	Spot
+}
+
+// Spot is where on the page someone is, so whoever follows them along sees the same thing: the
+// budget they have open, the window (such as editing a bill) and the part of the page in view.
+type Spot struct {
+	BudgetID int64 `json:"budget_id"`
+	// Window names what they have open over the page, such as set-aside:12, or is empty.
+	Window string `json:"window"`
+	// Anchor is the section at the top of their screen and Offset how far down it they are, from 0
+	// to 1, so a phone and a laptop line up on the same content.
+	Anchor string  `json:"anchor"`
+	Offset float64 `json:"offset"`
+	// Following is the person they follow, so two people don't follow each other in circles.
+	Following int64 `json:"following"`
 }
 
 // Signal is a moment one person sends the others, such as a high five.
@@ -29,7 +44,13 @@ type Tab struct {
 	HouseholdID int64
 	Person      Person
 	Signals     chan Signal
-	left        time.Time
+	// Moved wakes the household's streams when someone's spot changes, so a follower keeps up
+	// without waiting for the next check.
+	Moved chan struct{}
+	// active is when the tab last opened a page or moved, so someone with two tabs open is shown
+	// where they were last.
+	active time.Time
+	left   time.Time
 }
 
 type hub struct {
@@ -51,8 +72,13 @@ func Join(id string, householdID int64, person Person) *Tab {
 		}
 	}
 
-	tab := &Tab{ID: id, HouseholdID: householdID, Person: person, Signals: make(chan Signal, 4)}
+	// A tab opening another page keeps its budget and who it follows; the page reports the rest...
+	if earlier, ok := here.tabs[id]; ok && earlier.Person.UserID == person.UserID {
+		person.BudgetID, person.Following = earlier.Person.BudgetID, earlier.Person.Following
+	}
+	tab := &Tab{ID: id, HouseholdID: householdID, Person: person, Signals: make(chan Signal, 4), Moved: make(chan struct{}, 1), active: now}
 	here.tabs[id] = tab
+	nudge(householdID)
 
 	return tab
 }
@@ -74,7 +100,7 @@ func Others(tab *Tab) []Person {
 	defer here.mu.Unlock()
 
 	now := time.Now()
-	people := map[int64]Person{}
+	shown := map[int64]*Tab{}
 	for _, other := range here.tabs {
 		if other.HouseholdID != tab.HouseholdID || other.Person.UserID == tab.Person.UserID {
 			continue
@@ -82,12 +108,15 @@ func Others(tab *Tab) []Person {
 		if !other.left.IsZero() && now.Sub(other.left) > linger {
 			continue
 		}
-		people[other.Person.UserID] = other.Person
+		if earlier, ok := shown[other.Person.UserID]; ok && !newer(other, earlier) {
+			continue
+		}
+		shown[other.Person.UserID] = other
 	}
 
-	others := make([]Person, 0, len(people))
-	for _, person := range people {
-		others = append(others, person)
+	others := make([]Person, 0, len(shown))
+	for _, other := range shown {
+		others = append(others, other.Person)
 	}
 	slices.SortFunc(others, func(a, b Person) int {
 		if a.Name < b.Name {
@@ -124,4 +153,44 @@ func Send(householdID int64, signal Signal, to int64) bool {
 	}
 
 	return sent
+}
+
+// newer reports whether a should stand for its person over b: an open tab over one that left, then
+// the one used last.
+func newer(a, b *Tab) bool {
+	if a.left.IsZero() != b.left.IsZero() {
+		return a.left.IsZero()
+	}
+
+	return a.active.After(b.active)
+}
+
+// Move records where on the page someone's tab is. It reports false for a tab that isn't theirs or
+// isn't open.
+func Move(id string, userID int64, spot Spot) bool {
+	here.mu.Lock()
+	defer here.mu.Unlock()
+
+	tab, ok := here.tabs[id]
+	if !ok || tab.Person.UserID != userID || !tab.left.IsZero() {
+		return false
+	}
+	tab.Person.Spot = spot
+	tab.active = time.Now()
+	nudge(tab.HouseholdID)
+
+	return true
+}
+
+// nudge wakes every open stream in the household. The caller holds the lock.
+func nudge(householdID int64) {
+	for _, tab := range here.tabs {
+		if tab.HouseholdID != householdID {
+			continue
+		}
+		select {
+		case tab.Moved <- struct{}{}:
+		default:
+		}
+	}
 }

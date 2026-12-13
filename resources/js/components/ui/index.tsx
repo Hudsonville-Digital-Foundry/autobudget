@@ -27,7 +27,7 @@ export function PageHeader({
     actions?: ReactNode;
 }) {
     return (
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4" data-follow={title}>
             <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight break-words text-foreground md:text-2xl">
                     {title}
@@ -54,7 +54,7 @@ export function Panel({
     children: ReactNode;
 }) {
     return (
-        <Card className={cn('rounded-lg', className)}>
+        <Card className={cn('rounded-lg', className)} data-follow={title}>
             {title && (
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div className="min-w-0 flex-1 basis-56">

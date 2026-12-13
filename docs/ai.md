@@ -46,6 +46,8 @@ For a tighter fence, let only [Anthropic's outbound IP addresses](https://platfo
 | `spending_status` | Spent against planned for a budget's variable bills and goals, and any bill with spending matched, with a gentle level (close or over). See [Spending](spending.md). |
 | `spending_match` | Matches a bank transaction to a bill or goal, or splits it across several, such as a receipt with groceries and a gift. `splits: []` unmatches it. |
 | `spending_add_rule`, `spending_list_rules`, `spending_delete_rule` | Rules that match new transactions whose description contains some text, such as KROGER, after each bank sync. |
+| `spending_list_suggestions`, `spending_suggest_matches` | With the household's own Claude API key: the matches and rules Claude suggests for unmatched purchases, and asking for them right away. |
+| `spending_accept_suggestion`, `spending_dismiss_suggestion`, `spending_accept_rule_suggestion`, `spending_dismiss_rule_suggestion` | Accept or dismiss what Claude suggested. |
 | `accounts_link`, `accounts_share`, `accounts_sync` | Set the budgets a bank account checks in after each sync, share it with the household, or sync now. |
 | `budgets_list`, `budgets_create`, `budgets_update`, `budgets_archive` | The household's budgets, the paychecks paying into each, their direct-deposit splits, and any fixed bills amounts. |
 

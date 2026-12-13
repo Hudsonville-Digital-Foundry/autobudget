@@ -1,9 +1,9 @@
 import { Form, router } from '@inertiajs/react';
 
-import { Button, Cell, Checkbox, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
+import { Button, Cell, Checkbox, Field, Input, PageHeader, Panel, Select, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { money } from '@/lib/format';
-import type { Budget } from '@/types';
+import type { Budget, ClaudeKey } from '@/types';
 
 interface BankAccount {
     id: number;
@@ -27,7 +27,25 @@ interface Connection {
     accounts: BankAccount[];
 }
 
-export default function Banks({ connections, budgets }: { connections: Connection[]; budgets: Budget[] }) {
+const modelNames: Record<string, string> = {
+    'claude-opus-5-5': 'Claude Opus 5.5, most careful',
+    'claude-sonnet-5-5': 'Claude Sonnet 5.5, balanced',
+    'claude-haiku-5-5': 'Claude Haiku 5.5, lowest cost',
+};
+
+export default function Banks({
+    connections,
+    budgets,
+    claude,
+    claude_models,
+    claude_default_limit,
+}: {
+    connections: Connection[];
+    budgets: Budget[];
+    claude: ClaudeKey | null;
+    claude_models: string[];
+    claude_default_limit: number;
+}) {
     return (
         <AppLayout title="Bank sync">
             <PageHeader
@@ -182,6 +200,96 @@ export default function Banks({ connections, budgets }: { connections: Connectio
                                 <Button type="submit" disabled={processing} className="field-offset">
                                     Connect
                                 </Button>
+                            </>
+                        )}
+                    </Form>
+                </Panel>
+
+                <Panel
+                    title="Claude suggestions"
+                    description="Add your own Claude API key and Claude looks at purchases your rules didn't match after each sync. It suggests the bill or goal each one paid for, and rules for purchases you keep matching by hand. Nothing is matched until someone taps Accept on the Spending page."
+                    actions={
+                        claude && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => router.delete('/settings/claude', { preserveScroll: true })}
+                            >
+                                Remove key
+                            </Button>
+                        )
+                    }
+                >
+                    {claude?.last_error && (
+                        <p className="mb-3 rounded bg-warning/10 px-3 py-2 text-sm">{claude.last_error}</p>
+                    )}
+                    {claude ? (
+                        <p className="mb-4 text-sm text-muted-foreground">
+                            Key ending {claude.key_hint}, added by {claude.saved_by}. Spent {money(claude.spent)} of{' '}
+                            {money(claude.monthly_limit)} this month.
+                            {claude.checked_at && ` Last looked ${new Date(claude.checked_at).toLocaleString()}.`}{' '}
+                            Claude only sees the bank accounts {claude.saved_by} can see, and the names and notes of
+                            your bills and goals.
+                        </p>
+                    ) : (
+                        <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                            <li>
+                                In the{' '}
+                                <a href="https://platform.claude.com" className="text-primary hover:underline">
+                                    Claude Console
+                                </a>
+                                , create an API key for Autobudget. It bills your Console account for what Claude uses.
+                            </li>
+                            <li>
+                                Paste it here. Claude will see the bank accounts you can see, and the names and notes of
+                                your bills and goals.
+                            </li>
+                        </ol>
+                    )}
+                    <Form
+                        action="/settings/claude"
+                        method="put"
+                        className="grid items-start gap-4 sm:grid-cols-4"
+                        resetOnSuccess={['key']}
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="sm:col-span-3">
+                                    <Field label={claude ? 'New API key (optional)' : 'API key'} error={errors.key}>
+                                        <input
+                                            name="key"
+                                            type="password"
+                                            autoComplete="off"
+                                            placeholder="sk-ant-…"
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <Field label="Model" error={errors.model}>
+                                        <Select name="model" defaultValue={claude?.model ?? claude_models[0]}>
+                                            {claude_models.map((m) => (
+                                                <option key={m} value={m}>
+                                                    {modelNames[m] ?? m}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </Field>
+                                </div>
+                                <Field label="Monthly limit ($)" error={errors.monthly_limit}>
+                                    <Input
+                                        name="monthly_limit"
+                                        inputMode="decimal"
+                                        defaultValue={((claude?.monthly_limit ?? claude_default_limit) / 100).toFixed(
+                                            2,
+                                        )}
+                                    />
+                                </Field>
+                                <div className="sm:col-span-3">
+                                    <Button type="submit" disabled={processing}>
+                                        {claude ? 'Save' : 'Add key'}
+                                    </Button>
+                                </div>
                             </>
                         )}
                     </Form>

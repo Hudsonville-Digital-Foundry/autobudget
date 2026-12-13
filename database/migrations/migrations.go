@@ -21,4 +21,5 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000000_create_live_events_table", Run: createLiveEventsTable},
 	{Name: "2026_12_13_000001_share_across_budgets", Run: shareAcrossBudgets},
 	{Name: "2026_12_13_000002_create_spending_tables", Run: createSpendingTables},
+	{Name: "2026_12_13_000003_create_claude_tables", Run: createClaudeTables},
 }

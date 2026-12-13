@@ -14,6 +14,19 @@ A pending charge can be matched right away. When the bank posts it, often under 
 
 Tick **Match transactions like this one the same way** and give the text the description should contain, such as KROGER. After each bank sync, new purchases whose description contains it go straight to that bill or goal, and saving the rule also matches the unmatched ones from the last 60 days. When several rules fit, the longest text wins. A rule only reaches the bank accounts its maker can see. Stop a rule from the Spending page; what it already matched stays matched.
 
+## Suggestions from Claude
+
+A household can add its own Claude API key under **Settings, Bank sync**, with a monthly limit on what it may spend (it starts at $5). The key is checked with Anthropic before it's saved, stored encrypted, and never shown again; the page only shows its last four characters.
+
+Every half hour, after rules have run, Claude looks at purchases from the last 30 days that nothing matched and suggests the bill or goal each one paid for. Most purchases belong to none, and Claude leaves those alone. Suggestions wait under **Claude suggests** on the Spending page: **Accept** matches the purchase, and **Not this** leaves it unmatched. Nothing is matched until someone accepts it. Each purchase is asked about once, and **Ask Claude now** looks right away instead of waiting.
+
+Rules keep the cost down, since Claude only sees what they didn't catch:
+
+- When Claude sees a merchant that will repeat, such as Kroger for groceries, its suggestion comes with a rule. Accepting with the box ticked saves the rule, and the next Kroger trip matches on its own.
+- Claude also looks at purchases people keep matching by hand to the same bill or goal and proposes a rule for them, such as "costco whse" for Costco. **Save rule** saves it and matches the unmatched ones from the last 60 days; **No thanks** keeps Claude from proposing it again. A proposed rule has to fit at least two of those purchases and mostly ones matched to that bill or goal, so it can't pull another bill's purchases along.
+
+Claude sees the bank accounts of the person who added the key (their own and the ones shared with them): each purchase's description, amount, date, and account, plus the names, amounts, due dates, and notes of the bills and goals in the budgets they can see. It never sees balances or bank sign-ins. When the month's limit is used up, Claude stops until the next month and the page says so. Pick the model on the same page: Claude Opus 5.5 is the default, and Claude Haiku 5.5 costs much less.
+
 ## Spent against planned
 
 Each variable bill and goal shows what was spent against what was planned:
@@ -32,4 +45,4 @@ Spending from another account, or charged to a card, still shows against the bil
 
 ## With Claude
 
-Claude can do all of this through the [AI tools](ai.md): `spending_status` for spent against planned, `spending_match` to match or split a transaction (send it a photo of a receipt and it can work out the split, then shows it to you before saving), and `spending_add_rule`, `spending_list_rules` and `spending_delete_rule` for rules. `accounts_list_transactions` lists each transaction's ID and what it's matched to.
+Claude can do all of this through the [AI tools](ai.md): `spending_status` for spent against planned, `spending_match` to match or split a transaction (send it a photo of a receipt and it can work out the split, then shows it to you before saving), and `spending_add_rule`, `spending_list_rules` and `spending_delete_rule` for rules. With a key added, `spending_list_suggestions`, `spending_suggest_matches`, `spending_accept_suggestion`, `spending_dismiss_suggestion`, `spending_accept_rule_suggestion` and `spending_dismiss_rule_suggestion` work through Claude's suggestions. `accounts_list_transactions` lists each transaction's ID and what it's matched to.

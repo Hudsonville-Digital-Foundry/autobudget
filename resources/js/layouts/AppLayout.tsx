@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
 import Logo from '@/components/Logo';
+import { ChangeNotes, FollowAlong, HighFives, Together } from '@/components/Together';
 import { Select } from '@/components/ui';
+import { useHousehold } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -22,6 +24,8 @@ export default function AppLayout({ title, children }: { title: string; children
     const path = page.url.split('?')[0];
     const status = page.props.status;
     const [shown, setShown] = useState(status);
+    const user = page.props.auth.user;
+    useHousehold(user?.household_id, user?.id);
 
     useEffect(() => {
         setShown(status);
@@ -44,6 +48,7 @@ export default function AppLayout({ title, children }: { title: string; children
                     </Link>
                     <BudgetSwitcher />
                     <div className="ml-auto flex items-center gap-1">
+                        <Together />
                         <AppearanceToggle />
                         <button
                             type="button"
@@ -72,7 +77,10 @@ export default function AppLayout({ title, children }: { title: string; children
                     ))}
                 </nav>
             </header>
+            <FollowAlong />
             <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8">{children}</main>
+            <ChangeNotes />
+            <HighFives />
             {shown && (
                 <div
                     role="status"

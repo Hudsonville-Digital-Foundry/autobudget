@@ -7,6 +7,7 @@ import (
 
 	"autobudget/actions"
 	"autobudget/handlers/currentbudget"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -21,7 +22,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Home", inertia.Props{
+	return inertia.Render("Home", live.Page(models.CurrentUser(r), inertia.Props{
 		"plan":          plan,
 		"members":       b.Members,
 		"set_asides":    b.SetAsides,
@@ -29,7 +30,7 @@ func Show(r *web.Request) *web.Response {
 		"today":         b.Today(r),
 		"deposits":      b.Deposits,
 		"others":        others,
-	})
+	}))
 }
 
 // otherBudgets are the status of each of the person's other budgets, so one glance covers them all.

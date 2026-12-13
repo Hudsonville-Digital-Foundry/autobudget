@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -96,7 +97,12 @@ func CreateBudget(ctx context.Context, user *models.User, d BudgetDetails) (mode
 			return err
 		}
 
-		return saveDeposits(ctx, account.ID, d.Deposits)
+		if err := saveDeposits(ctx, account.ID, d.Deposits); err != nil {
+			return err
+		}
+		live.Changed(ctx, account, "added the "+account.Name+" budget")
+
+		return nil
 	})
 
 	return account, err
@@ -153,6 +159,9 @@ func UpdateBudget(ctx context.Context, user *models.User, b Budget, d BudgetDeta
 	if err != nil {
 		return b.Budget, err
 	}
+	// A budget that just turned private tells everyone, so it leaves their switcher too...
+	live.HouseholdWide(ctx, b.Budget.HouseholdID, "")
+	changedBudget(ctx, b.Budget.ID, "updated the "+strings.TrimSpace(d.Name)+" budget")
 
 	return model.Find[models.Budget](ctx, b.Budget.ID)
 }
@@ -172,6 +181,9 @@ func ArchiveBudget(ctx context.Context, account models.Budget) error {
 
 	now := date.Now(ctx)
 	_, err := db.Table("budgets").WhereEq("id", account.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
+	if err == nil {
+		live.Changed(ctx, account, "put away the "+account.Name+" budget")
+	}
 
 	return err
 }
@@ -183,6 +195,9 @@ func UpdateCushion(ctx context.Context, account models.Budget, cushion *int64) e
 	}
 
 	_, err := db.Table("budgets").WhereEq("id", account.ID).Update(ctx, db.Values{"cushion": cushion, "updated_at": date.Now(ctx)})
+	if err == nil {
+		live.Changed(ctx, account, "changed the cushion")
+	}
 
 	return err
 }

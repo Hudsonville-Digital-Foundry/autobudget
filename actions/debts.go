@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"autobudget/budget"
+	"autobudget/live"
 	"autobudget/models"
 	"autobudget/rates"
 )
@@ -189,6 +190,7 @@ func CreateLoan(ctx context.Context, user *models.User, b Budget, d LoanDetails,
 	if err != nil {
 		return models.Loan{}, err
 	}
+	live.Changed(ctx, b.Budget, "added "+strings.TrimSpace(d.Name))
 
 	return model.Find[models.Loan](ctx, id)
 }
@@ -236,6 +238,7 @@ func UpdateLoan(ctx context.Context, user *models.User, b Budget, l models.Loan,
 	if err != nil {
 		return l, err
 	}
+	live.Changed(ctx, b.Budget, "updated "+strings.TrimSpace(d.Name))
 
 	return model.Find[models.Loan](ctx, l.ID)
 }
@@ -253,9 +256,12 @@ func ArchiveLoan(ctx context.Context, l models.Loan) error {
 		if _, err := db.Table("cards").WhereEq("debt_plan_id", l.ID).Update(ctx, db.Values{"debt_plan_id": nil, "updated_at": now}); err != nil {
 			return err
 		}
-		_, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
+		if _, err := db.Table("loans").WhereEq("id", l.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now}); err != nil {
+			return err
+		}
+		changedBudget(ctx, l.BudgetID, "put away "+l.Name)
 
-		return err
+		return nil
 	})
 }
 
@@ -303,6 +309,9 @@ func UpdateDebtSettings(ctx context.Context, account models.Budget, s DebtSettin
 		band = s.CreditBand
 	}
 	_, err := db.Table("budgets").WhereEq("id", account.ID).Update(ctx, db.Values{"credit_band": band, "debt_extra": s.Extra, "updated_at": date.Now(ctx)})
+	if err == nil {
+		live.Changed(ctx, account, "updated the debt plan")
+	}
 
 	return err
 }

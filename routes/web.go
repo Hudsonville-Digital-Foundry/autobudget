@@ -23,7 +23,9 @@ import (
 	"autobudget/handlers/emailsettings"
 	"autobudget/handlers/forecast"
 	"autobudget/handlers/forgotpasswords"
+	"autobudget/handlers/highfives"
 	"autobudget/handlers/home"
+	"autobudget/handlers/liveupdates"
 	"autobudget/handlers/loans"
 	"autobudget/handlers/logins"
 	"autobudget/handlers/members"
@@ -60,6 +62,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", home.Show).Name("home")
 		route.Post("/logout", sessions.Destroy)
+		route.Get("/live", liveupdates.Show)
+		route.Post("/high-fives", highfives.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("high-fives"))
 
 		route.Get("/set-asides", setasides.Index)
 		route.Post("/set-asides", setasides.Store)

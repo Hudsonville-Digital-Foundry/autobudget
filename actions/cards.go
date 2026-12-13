@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"autobudget/budget"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -132,6 +133,7 @@ func CreateCard(ctx context.Context, user *models.User, b Budget, d CardDetails)
 	if err != nil {
 		return models.Card{}, err
 	}
+	live.Changed(ctx, b.Budget, "added a card")
 
 	return model.Find[models.Card](ctx, id)
 }
@@ -152,6 +154,7 @@ func UpdateCard(ctx context.Context, user *models.User, c models.Card, d CardDet
 	if _, err := db.Table("cards").WhereEq("id", c.ID).Update(ctx, values); err != nil {
 		return c, err
 	}
+	changedBudget(ctx, c.BudgetID, "updated a card")
 
 	return model.Find[models.Card](ctx, c.ID)
 }
@@ -192,9 +195,12 @@ func ArchiveCard(ctx context.Context, c models.Card) error {
 		if _, err := db.Table("set_asides").WhereEq("card_id", c.ID).Update(ctx, db.Values{"card_id": nil, "updated_at": now}); err != nil {
 			return err
 		}
-		_, err := db.Table("cards").WhereEq("id", c.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now})
+		if _, err := db.Table("cards").WhereEq("id", c.ID).Update(ctx, db.Values{"archived_at": now, "updated_at": now}); err != nil {
+			return err
+		}
+		changedBudget(ctx, c.BudgetID, "removed a card")
 
-		return err
+		return nil
 	})
 }
 

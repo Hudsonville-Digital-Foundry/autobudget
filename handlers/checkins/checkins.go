@@ -13,6 +13,7 @@ import (
 	"autobudget/actions"
 	"autobudget/handlers/currentbudget"
 	"autobudget/handlers/problems"
+	"autobudget/live"
 	"autobudget/models"
 )
 
@@ -49,7 +50,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("CheckIns/Index", inertia.Props{"check_ins": checkIns, "today": b.Today(r), "members": b.Members})
+	return inertia.Render("CheckIns/Index", live.Page(models.CurrentUser(r), inertia.Props{"check_ins": checkIns, "today": b.Today(r), "members": b.Members}))
 }
 
 func Store(r *web.Request) *web.Response {

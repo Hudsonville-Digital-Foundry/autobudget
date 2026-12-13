@@ -4,8 +4,23 @@ import { useEffect, useSyncExternalStore } from 'react';
 /** A change someone in the household made, as the stream sends it. */
 export type Change = { channel: string; event: string; by: number | null; by_name: string; note: string };
 
-/** Someone else in the household with the app open, and the page they're on. */
-export type Person = { user_id: number; name: string; page: string };
+/**
+ * Someone else in the household with the app open: the page they're on, and where on it, so
+ * following along shows the same budget, the same open window and the same part of the page.
+ */
+export type Person = {
+    user_id: number;
+    name: string;
+    page: string;
+    budget_id: number;
+    /** What they have open over the page, such as set-aside:12, or empty. */
+    window: string;
+    /** The section at the top of their screen, and how far down it they are (0 to 1). */
+    anchor: string;
+    offset: number;
+    /** Who they follow, or 0. */
+    following: number;
+};
 
 /** A moment someone sends the others, such as a high five. */
 export type Signal = { kind: 'high_five'; from: Person };
@@ -28,6 +43,7 @@ function createLive() {
     const changeListeners = new Set<Listener<Change>>();
     const signalListeners = new Set<Listener<Signal>>();
     const presenceListeners = new Set<() => void>();
+    const openListeners = new Set<() => void>();
     let people: Person[] = [];
     let stream: EventSource | null = null;
     let streaming = '';
@@ -67,7 +83,10 @@ function createLive() {
         const source = new EventSource(`/live?${query}`);
         stream = source;
         streaming = wanted;
-        source.addEventListener('open', () => report(true));
+        source.addEventListener('open', () => {
+            report(true);
+            openListeners.forEach((listener) => listener());
+        });
         source.addEventListener('error', () => {
             report(false);
             // The browser retries a dropped stream by itself, but gives up on a refused one.
@@ -147,6 +166,14 @@ function createLive() {
 
     return {
         transport,
+        tab,
+        /** Runs each time the stream opens, such as on a new page, when the server has forgotten this tab's spot. */
+        onOpen(listener: () => void) {
+            openListeners.add(listener);
+            return () => {
+                openListeners.delete(listener);
+            };
+        },
         presence: {
             subscribe: (listener: () => void) => {
                 presenceListeners.add(listener);

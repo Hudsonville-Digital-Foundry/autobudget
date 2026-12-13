@@ -19,6 +19,7 @@ import {
     Textarea,
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { useSharedWindow, windowId } from '@/lib/follow';
 import { amountField, blankNull, money, monthName, percent, rateField, shortDate } from '@/lib/format';
 import type {
     BankAccountOption,
@@ -73,6 +74,16 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
     const budgets = useBudgets();
     const canMove = budgets.length > 1;
     const budgetName = (id?: number) => budgets.find((budget) => budget.id === id)?.name;
+    useSharedWindow(['loan:'], editingLoan ? `loan:${editingLoan.id || 'new'}` : null, (key) => {
+        if (!key) return setEditingLoan(null);
+        const loan = key === 'loan:new' ? blankLoan() : debts.loans.find((l) => l.id === windowId(key));
+        if (loan) setEditingLoan(loan);
+    });
+    useSharedWindow(['card:'], editingCard ? `card:${editingCard.id || 'new'}` : null, (key) => {
+        if (!key) return setEditingCard(null);
+        const card = key === 'card:new' ? newCard() : cards.find((c) => c.id === windowId(key));
+        if (card) setEditingCard(card);
+    });
     const report = debts.report;
     const stateOf = (kind: 'loan' | 'card', id: number) =>
         report.debts.find((d) => d.id === id && (kind === 'card' ? d.kind === 'card' : d.kind !== 'card'));
@@ -141,19 +152,7 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                     description={`Rates, rewards, and balances carried. The average rate on cards that charge interest is ${percent(debts.card_average.rate)} (${debts.card_average.source}, ${monthOf(debts.card_average.as_of)}).`}
                     actions={
                         !editingCard && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                    setEditingCard({
-                                        id: 0,
-                                        name: '',
-                                        close_day: 20,
-                                        due_day: 15,
-                                        carries_balance: true,
-                                    })
-                                }
-                            >
+                            <Button size="sm" variant="outline" onClick={() => setEditingCard(newCard())}>
                                 <Plus /> Add a card
                             </Button>
                         )
@@ -435,6 +434,10 @@ function PayoffPanel({ debts, bands }: { debts: Debts; bands: Props['bands'] }) 
             )}
         </Panel>
     );
+}
+
+function newCard(): Card {
+    return { id: 0, name: '', close_day: 20, due_day: 15, carries_balance: true };
 }
 
 function blankLoan(): Loan {

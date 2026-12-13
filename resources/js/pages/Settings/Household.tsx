@@ -5,6 +5,7 @@ import { useState } from 'react';
 import PayScheduleFields from '@/components/PayScheduleFields';
 import { Button, buttonVariants, Cell, Checkbox, Field, Input, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { useSharedWindow, windowId } from '@/lib/follow';
 import { blankMember, memberDraft, memberPayload, type MemberDraft } from '@/lib/drafts';
 import { amountField, frequencyLabels, money, shortDate } from '@/lib/format';
 import type { AuthUser, Budget, Member, PayRange } from '@/types';
@@ -55,6 +56,13 @@ export default function Household({
 }: Props) {
     const [editing, setEditing] = useState<{ id: number; draft: MemberDraft } | null>(null);
     const [adding, setAdding] = useState(false);
+    useSharedWindow(['member:'], editing ? `member:${editing.id || 'new'}` : null, (key) => {
+        if (!key) return setEditing(null);
+        if (key === 'member:new')
+            return setEditing({ id: 0, draft: blankMember(new Date().toISOString().slice(0, 10)) });
+        const member = members.find((m) => m.id === windowId(key));
+        if (member) setEditing({ id: member.id, draft: memberDraft(member) });
+    });
     const funding = new Set(budget.deposits.map((deposit) => deposit.member_id));
 
     return (

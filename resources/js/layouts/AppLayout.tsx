@@ -16,6 +16,7 @@ import AppearanceToggle from '@/components/AppearanceToggle';
 import Logo from '@/components/Logo';
 import { ChangeNotes, FollowAlong, HighFives, Together } from '@/components/Together';
 import { Select } from '@/components/ui';
+import { useShareSpot } from '@/lib/follow';
 import { useHousehold } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
@@ -37,6 +38,7 @@ export default function AppLayout({ title, children }: { title: string; children
     const [shown, setShown] = useState(status);
     const user = page.props.auth.user;
     useHousehold(user?.household_id, user?.id);
+    useShareSpot();
 
     useEffect(() => {
         setShown(status);

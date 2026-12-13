@@ -63,8 +63,9 @@ func Show(r *web.Request) *web.Response {
 			}
 
 			var signals <-chan live.Signal
+			var moved <-chan struct{}
 			if tab != nil {
-				signals = tab.Signals
+				signals, moved = tab.Signals, tab.Moved
 			}
 			select {
 			case <-r.Done():
@@ -75,6 +76,8 @@ func Show(r *web.Request) *web.Response {
 				if err := send(web.Event{Name: "signal", Data: signal}); err != nil {
 					return err
 				}
+				continue
+			case <-moved:
 				continue
 			case <-ticker.C:
 			}

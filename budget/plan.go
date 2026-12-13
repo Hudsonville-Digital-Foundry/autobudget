@@ -44,6 +44,54 @@ type SetAside struct {
 	// FinalAmount is a last payment that differs from the rest, such as a pay-later plan's smaller
 	// last installment, or 0 when it's the same.
 	FinalAmount Cents
+	// Variable marks a bill whose amount changes, such as groceries.
+	Variable bool
+	// Paid is what has already left the account toward a due date, by that date, such as groceries
+	// bought before it or gifts bought before Christmas. The due date then takes only the rest.
+	Paid map[date.Date]Cents
+}
+
+// lateGraceDays is how long after a fixed bill's due date its charge can post and still count
+// toward that due date, rather than the next one.
+const lateGraceDays = 5
+
+// DueFor is the due date spending on a day counts toward: a one-time goal's date, or the first
+// due date on or after the day. A fixed bill charged a few days late counts toward the due date
+// it was for. It's false once a set-aside that ends has no due date left.
+func (s SetAside) DueFor(day date.Date) (date.Date, bool) {
+	if s.Repeat.Unit == Once {
+		return s.Repeat.Anchor, true
+	}
+	if !s.Variable {
+		if previous, ok := s.Repeat.Previous(day.AddDays(1)); ok && previous.DaysUntil(day) <= lateGraceDays {
+			return previous, true
+		}
+	}
+
+	return s.Repeat.Next(day)
+}
+
+// PeriodStart is the first day whose spending counts toward a due date: the day after the one
+// before it. A one-time goal counts everything, so its period has no start.
+func (s SetAside) PeriodStart(due date.Date) (date.Date, bool) {
+	if s.Repeat.Unit == Once {
+		return date.Date{}, false
+	}
+	previous, ok := s.Repeat.Previous(due)
+	if !ok {
+		return date.Date{}, false
+	}
+
+	return previous.AddDays(1), true
+}
+
+// dueAmount is what still leaves the account on a due date: what comes due, less what was paid
+// toward it already.
+func (s SetAside) dueAmount(day date.Date) (Cents, Cents) {
+	amount := s.AmountOn(day)
+	paid := min(max(s.Paid[day], 0), amount)
+
+	return amount - paid, paid
 }
 
 // AmountOn is what comes due on a due date: Amount, or FinalAmount on the last one.
@@ -240,6 +288,8 @@ type Event struct {
 	ID int64 `json:"id"`
 	// Card marks a card's autopay, which pays every set-aside charged on that statement.
 	Card bool `json:"card"`
+	// Paid is what already left the account toward a due date, so Amount is only the rest.
+	Paid Cents `json:"paid"`
 }
 
 // SetAsideState is how one set-aside stands.
@@ -585,7 +635,8 @@ func events(in Input, end date.Date, steadies *steadies) (Cents, []Event) {
 			continue
 		}
 		for _, day := range setAside.Repeat.Dues(in.BalanceOn, end) {
-			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: setAside.AmountOn(day), ID: setAside.ID})
+			amount, paid := setAside.dueAmount(day)
+			all = append(all, Event{Date: day, Kind: DueEvent, Label: setAside.Name, Amount: amount, Paid: paid, ID: setAside.ID})
 		}
 	}
 	slices.SortStableFunc(all, func(a, b Event) int {

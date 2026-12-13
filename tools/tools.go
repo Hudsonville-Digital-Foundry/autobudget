@@ -60,7 +60,7 @@ var budgetArgument = map[string]any{
 
 // All is every tool, in a stable order.
 func All() []Tool {
-	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), debtTools(), accountTools(), moveTools(), householdTools())
+	all := slices.Concat(budgetTools(), budgetsTools(), setAsideTools(), cardTools(), debtTools(), accountTools(), spendingTools(), moveTools(), householdTools())
 	for i, tool := range all {
 		if !tool.Household {
 			properties, _ := tool.Schema["properties"].(map[string]any)

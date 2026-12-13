@@ -8,6 +8,7 @@ import {
     LogOut,
     ReceiptText,
     Settings,
+    Wallet,
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -21,14 +22,18 @@ import { useHousehold } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-/** The main pages. Phones show them in a tab bar at the bottom, by their short names. */
-const navigation: { href: string; label: string; short: string; icon: LucideIcon }[] = [
+/**
+ * The main pages. Phones show them in a tab bar at the bottom, by their short names, except the
+ * ones marked header, which sit in the header there to leave the tabs room.
+ */
+const navigation: { href: string; label: string; short: string; icon: LucideIcon; header?: boolean }[] = [
     { href: '/', label: 'Home', short: 'Home', icon: House },
     { href: '/set-asides', label: 'Bills and goals', short: 'Bills', icon: ReceiptText },
+    { href: '/spending', label: 'Spending', short: 'Spending', icon: Wallet },
     { href: '/forecast', label: 'Forecast', short: 'Forecast', icon: ChartLine },
     { href: '/debts', label: 'Loans and cards', short: 'Loans', icon: CreditCard },
     { href: '/check-ins', label: 'History', short: 'History', icon: History },
-    { href: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
+    { href: '/settings', label: 'Settings', short: 'Settings', icon: Settings, header: true },
 ];
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -63,6 +68,16 @@ export default function AppLayout({ title, children }: { title: string; children
                     <div className="ml-auto flex items-center gap-1">
                         <Together />
                         <AppearanceToggle />
+                        <Link
+                            href="/settings"
+                            aria-label="Settings"
+                            className={cn(
+                                'inline-flex items-center rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground sm:hidden',
+                                isActive('/settings') && 'text-primary',
+                            )}
+                        >
+                            <Settings className="size-4" />
+                        </Link>
                         <button
                             type="button"
                             onClick={() => router.post('/logout')}
@@ -117,33 +132,35 @@ function TabBar({ isActive }: { isActive: (href: string) => boolean }) {
             className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
         >
             <ul className="grid grid-cols-6">
-                {navigation.map((item) => {
-                    const active = isActive(item.href);
-                    const Icon = item.icon;
+                {navigation
+                    .filter((item) => !item.header)
+                    .map((item) => {
+                        const active = isActive(item.href);
+                        const Icon = item.icon;
 
-                    return (
-                        <li key={item.href}>
-                            <Link
-                                href={item.href}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors',
-                                    active ? 'font-medium text-primary' : 'text-muted-foreground',
-                                )}
-                            >
-                                <span
+                        return (
+                            <li key={item.href}>
+                                <Link
+                                    href={item.href}
+                                    aria-current={active ? 'page' : undefined}
                                     className={cn(
-                                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                                        active && 'bg-primary/10',
+                                        'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors',
+                                        active ? 'font-medium text-primary' : 'text-muted-foreground',
                                     )}
                                 >
-                                    <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-                                </span>
-                                {item.short}
-                            </Link>
-                        </li>
-                    );
-                })}
+                                    <span
+                                        className={cn(
+                                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                                            active && 'bg-primary/10',
+                                        )}
+                                    >
+                                        <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
+                                    </span>
+                                    {item.short}
+                                </Link>
+                            </li>
+                        );
+                    })}
             </ul>
         </nav>
     );

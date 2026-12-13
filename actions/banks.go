@@ -216,6 +216,9 @@ func SyncBank(ctx context.Context, connection *models.BankConnection) error {
 		}
 		synced = append(synced, account.ID)
 	}
+	if _, err := applyRules(ctx, connection.HouseholdID, synced); err != nil {
+		return err
+	}
 	if err := checkInBudgetsOf(ctx, synced); err != nil {
 		return err
 	}
@@ -303,11 +306,23 @@ func saveBankAccount(ctx context.Context, connectionID int64, remote simplefin.A
 		byRemote[transaction.RemoteID] = transaction
 	}
 	// A pending charge often comes back under a new ID once it posts, so pending ones are read
-	// fresh each time.
-	if _, err := db.Table("bank_transactions").WhereEq("bank_account_id", account.ID).WhereEq("pending", true).WhereNotIn("remote_id", remoteIDs(remote.Transactions)).Delete(ctx); err != nil {
+	// fresh each time, and what one was matched to moves to the posted one.
+	gone, err := model.Query[models.BankTransaction]().WhereEq("bank_account_id", account.ID).WhereEq("pending", true).WhereNotIn("remote_id", remoteIDs(remote.Transactions)).Get(ctx)
+	if err != nil {
 		return account, err
 	}
+	goneMatches := []models.Match{}
+	if len(gone) > 0 {
+		goneMatches, err = model.Query[models.Match]().WhereIn("bank_transaction_id", transactionIDs(gone)).Get(ctx)
+		if err != nil {
+			return account, err
+		}
+		if _, err := db.Table("bank_transactions").WhereIn("id", transactionIDs(gone)).Delete(ctx); err != nil {
+			return account, err
+		}
+	}
 
+	saved := []models.BankTransaction{}
 	for _, t := range remote.Transactions {
 		transaction := byRemote[t.ID]
 		transaction.BankAccountID, transaction.RemoteID = account.ID, t.ID
@@ -320,9 +335,10 @@ func saveBankAccount(ctx context.Context, connectionID int64, remote simplefin.A
 		if err := saveModel(ctx, &transaction, transaction.ID); err != nil {
 			return account, err
 		}
+		saved = append(saved, transaction)
 	}
 
-	return account, nil
+	return account, carryMatches(ctx, gone, goneMatches, saved)
 }
 
 func remoteIDs(transactions []simplefin.Transaction) []string {
@@ -379,6 +395,8 @@ func ShareBankAccount(ctx context.Context, user *models.User, account models.Ban
 type BankTransaction struct {
 	models.BankTransaction
 	Account string `json:"account"`
+	// Matches are the bills and goals it paid for.
+	Matches []MatchView `json:"matches"`
 }
 
 // TransactionFilter narrows BankTransactions. Days counts back from today, and Search matches the
@@ -442,7 +460,7 @@ func BankTransactions(ctx context.Context, user *models.User, f TransactionFilte
 		result = append(result, BankTransaction{BankTransaction: row, Account: names[row.BankAccountID]})
 	}
 
-	return result, nil
+	return result, withMatches(ctx, user, result)
 }
 
 // saveModel creates a row that's new and saves one that isn't.

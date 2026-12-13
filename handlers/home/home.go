@@ -27,8 +27,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	spending, err := actions.Spending(r, b)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Home", live.Page(models.CurrentUser(r), inertia.Props{
 		"todos":         todos,
+		"spending":      spending,
 		"plan":          plan,
 		"members":       b.Members,
 		"set_asides":    b.SetAsides,

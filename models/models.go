@@ -288,6 +288,35 @@ type BankTransaction struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
+// Match says a bank transaction, or part of it, paid for a bill or goal. Amount is what it spent
+// toward it, in cents: positive for a purchase, negative for a refund. DueOn is the due date the
+// spending counts toward, so a set-aside shows spent against planned for each one.
+type Match struct {
+	ID                int64     `json:"id"`
+	BankTransactionID int64     `json:"bank_transaction_id"`
+	SetAsideID        int64     `json:"set_aside_id"`
+	Amount            int64     `json:"amount"`
+	DueOn             date.Date `json:"due_on"`
+	// UserID is who matched it, or nil when a rule did.
+	UserID    *int64    `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (Match) TableName() string { return "transaction_matches" }
+
+// MatchRule matches new bank transactions whose description contains Pattern to a bill or goal
+// after each sync, in the bank accounts the person who made it can see.
+type MatchRule struct {
+	ID          int64     `json:"id"`
+	HouseholdID int64     `json:"household_id"`
+	UserID      int64     `json:"user_id"`
+	SetAsideID  int64     `json:"set_aside_id"`
+	Pattern     string    `json:"pattern"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
 // Todo is something someone has to do outside Autobudget, such as changing which account a bill is
 // paid from after it moved to another budget. A to-do for a private budget is its owner's alone.
 type Todo struct {

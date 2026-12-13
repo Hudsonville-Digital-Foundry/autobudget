@@ -105,6 +105,7 @@ A budget can keep its own balance current. Connect a bank through [SimpleFIN Bri
 - A check-in a person enters wins. Bank sync skips a budget that someone checked in that day or later, and replaces its own check-in for the same day instead of adding another.
 - A connection belongs to the login that made it. At first only that person sees its accounts and transactions, in the app and through AI tools. They can share an account with the household, so one SimpleFIN subscription and one sync serve everyone: others then see its balance and transactions and can link it to a budget they can see, and can press Sync now. Only the person who connected it can share, stop sharing, or disconnect. Everyone who can see a linked budget sees its check-ins.
 - Every account SimpleFIN shares comes in on the next sync, including one added at SimpleFIN after connecting. The first read of an account reaches back about 88 days, inside the Bridge's 90-day limit; after that each sync reads the last few days.
+- Purchases can be matched to the bills and goals they paid for, to see spent against planned. See [Spending](spending.md).
 - SimpleFIN only reads; it can't transfer money. The Bridge expects at most 24 reads a day, so "Sync now" waits 10 minutes between reads. Problems SimpleFIN reports, such as a bank that needs signing in again, show on the Bank sync page.
 
 ## Payday email

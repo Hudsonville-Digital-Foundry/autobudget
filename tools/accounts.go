@@ -20,7 +20,8 @@ func accountTools() []Tool {
 		{
 			Name: "accounts_list_transactions", Title: "List bank transactions",
 			Description: "Recent bank transactions from bank sync in the accounts the person can see, newest first with pending ones on top. Amounts are dollars, " +
-				"negative for money out. Use it to spot-check a bill that came in high, find when a transfer landed, or total spending on something.",
+				"negative for money out, with the bills and goals each was matched to (spending_match). Use it to spot-check a bill that came in high, " +
+				"find when a transfer landed, total spending on something, or find a transaction's id to match it.",
 			Schema: object(map[string]any{
 				"account_id": account,
 				"days":       map[string]any{"type": "integer", "minimum": 1, "maximum": 365, "description": "How many days back to look. Defaults to 30."},
@@ -111,10 +112,7 @@ func listTransactionsTool(ctx context.Context, call Call) (any, error) {
 
 	rows := []map[string]any{}
 	for _, t := range transactions {
-		rows = append(rows, map[string]any{
-			"account": t.Account, "account_id": t.BankAccountID, "posted_on": t.PostedOn, "pending": t.Pending,
-			"amount": dollars(t.Amount), "description": t.Description,
-		})
+		rows = append(rows, transactionRow(t))
 	}
 
 	return map[string]any{"transactions": rows}, nil

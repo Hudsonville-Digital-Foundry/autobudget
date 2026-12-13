@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import CardForm from '@/components/CardForm';
 import MoveDialog, { useBudgets, type MoveKind } from '@/components/MoveDialog';
 import SetAsideFields from '@/components/SetAsideFields';
+import { periodLabel, spendingLine } from '@/components/Spending';
 import { Badge, Button, Dialog, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { useSharedWindow, windowId } from '@/lib/follow';
@@ -13,7 +14,7 @@ import { money, repeatLabel, shortDate } from '@/lib/format';
 import { postJSON } from '@/lib/http';
 import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
-import type { Card, CardState, Member, SetAside, SetAsideState, SharedProps } from '@/types';
+import type { Card, CardState, Member, SetAside, SetAsideSpending, SetAsideState, SharedProps } from '@/types';
 
 interface Props {
     set_asides: SetAside[];
@@ -23,6 +24,7 @@ interface Props {
     card_states: CardState[];
     steady: number;
     today: string;
+    spending: SetAsideSpending[];
 }
 
 interface Totals {
@@ -41,7 +43,7 @@ interface Moving {
     name: string;
 }
 
-export default function SetAsides({ set_asides, states, members, cards, card_states, steady, today }: Props) {
+export default function SetAsides({ set_asides, states, members, cards, card_states, steady, today, spending }: Props) {
     const [editing, setEditing] = useState<Editing | null>(null);
     const [moving, setMoving] = useState<Moving | null>(null);
     const current = usePage<SharedProps>().props.current_budget ?? 0;
@@ -67,6 +69,7 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
             <ul className="divide-y">
                 {items.map((setAside) => {
                     const state = stateOf(setAside.id);
+                    const spent = spending.find((row) => row.id === setAside.id && row.spent !== 0);
                     const perPaycheck = Object.values(state?.per_paycheck ?? {}).reduce((sum, cents) => sum + cents, 0);
 
                     return (
@@ -88,6 +91,16 @@ export default function SetAsides({ set_asides, states, members, cards, card_sta
                                     {state?.last_due && (
                                         <span className="block text-sm text-muted-foreground">
                                             {endNote(state, setAside)}
+                                        </span>
+                                    )}
+                                    {spent && (
+                                        <span
+                                            className={cn(
+                                                'block text-sm',
+                                                spent.level === 'over' ? 'text-warning' : 'text-primary',
+                                            )}
+                                        >
+                                            {spendingLine(spent)}, {periodLabel(spent)}
                                         </span>
                                     )}
                                     {(setAside.variable || setAside.card_id || setAside.member_id) && (

@@ -22,7 +22,7 @@ export default defineConfig({
             sidebar: [
                 {
                     label: 'Start here',
-                    items: [{ label: 'Introduction', slug: 'docs' }, 'docs/how-it-works', 'docs/together', 'docs/debts', 'docs/license', 'docs/brand'],
+                    items: [{ label: 'Introduction', slug: 'docs' }, 'docs/how-it-works', 'docs/together', 'docs/spending', 'docs/debts', 'docs/license', 'docs/brand'],
                 },
                 {
                     label: 'Running it',

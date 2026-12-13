@@ -31,6 +31,8 @@ type Form struct {
 	Payment        *numeric.Decimal `json:"payment"`
 	BankAccountID  *int64           `json:"bank_account_id"`
 	DebtPlanID     *int64           `json:"debt_plan_id"`
+	// SharedWith are other budgets whose bills can go on it; left out, they stay as they are.
+	SharedWith []int64 `json:"shared_with"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -53,7 +55,7 @@ func (f Form) Details() actions.CardDetails {
 		Name: f.Name, CloseDay: f.CloseDay, DueDay: f.DueDay, Rewards: f.Rewards, AnnualFee: actions.CentsOf(f.AnnualFee),
 		CreditLimit: actions.CentsOf(f.CreditLimit), Rate: actions.RateOf(f.Rate), PromoRate: actions.RateOf(f.PromoRate),
 		PromoEndsOn: f.PromoEndsOn, CarriesBalance: f.CarriesBalance, Balance: actions.CentsOf(f.Balance),
-		Payment: actions.CentsOf(f.Payment), BankAccountID: f.BankAccountID, DebtPlanID: f.DebtPlanID,
+		Payment: actions.CentsOf(f.Payment), BankAccountID: f.BankAccountID, DebtPlanID: f.DebtPlanID, SharedWith: f.SharedWith,
 	}
 }
 

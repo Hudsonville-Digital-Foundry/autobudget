@@ -1,9 +1,9 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Button, Checkbox, Field, Input, Select } from '@/components/ui';
 import { amountField, blankNull, money, rateField } from '@/lib/format';
-import type { BankAccountOption, Card } from '@/types';
+import type { BankAccountOption, Card, SharedProps } from '@/types';
 
 /**
  * Adds or changes a credit card: when its statement closes and autopays, and what it costs. A card
@@ -35,6 +35,10 @@ export default function CardForm({
     const [promoEnds, setPromoEnds] = useState(card.promo_ends_on ?? '');
     const [bankAccount, setBankAccount] = useState(card.bank_account_id ? String(card.bank_account_id) : '');
     const [plan, setPlan] = useState(card.debt_plan_id ? String(card.debt_plan_id) : '');
+    const { budgets = [], current_budget } = usePage<SharedProps>().props;
+    const home = card.budget_id ?? current_budget;
+    const others = budgets.filter((budget) => budget.id !== home);
+    const [sharedWith, setSharedWith] = useState<number[]>(card.shared_with ?? []);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const options = { preserveScroll: true, onError: setErrors, onSuccess: onDone };
     const payload = {
@@ -52,6 +56,8 @@ export default function CardForm({
         promo_ends_on: blankNull(promoEnds),
         bank_account_id: carries && bankAccount ? Number(bankAccount) : null,
         debt_plan_id: plan ? Number(plan) : null,
+        // Sharing with someone's private budget isn't in this list, and stays as it is.
+        ...(others.length > 0 ? { shared_with: sharedWith.filter((id) => others.some((b) => b.id === id)) } : {}),
     };
     // Someone else's linked account isn't in this person's list, so keep it as it is.
     const linkedElsewhere = card.bank_account_id && !bankAccounts.some((a) => a.id === card.bank_account_id);
@@ -146,6 +152,30 @@ export default function CardForm({
                     <Input type="date" value={promoEnds} onChange={(e) => setPromoEnds(e.target.value)} />
                 </Field>
             </div>
+            {others.length > 0 && (
+                <fieldset className="space-y-1">
+                    <legend className="text-sm font-medium">Bills from other budgets can go on it too</legend>
+                    <p className="text-sm text-muted-foreground">
+                        Each budget sets aside for its own bills on the card. This budget’s account pays the autopay.
+                    </p>
+                    {others.map((budget) => (
+                        <label key={budget.id} className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={sharedWith.includes(budget.id)}
+                                onChange={(e) =>
+                                    setSharedWith(
+                                        e.target.checked
+                                            ? [...sharedWith, budget.id]
+                                            : sharedWith.filter((id) => id !== budget.id),
+                                    )
+                                }
+                            />
+                            {budget.name}
+                        </label>
+                    ))}
+                    {errors.shared_with && <p className="text-sm text-destructive">{errors.shared_with}</p>}
+                </fieldset>
+            )}
             {plans.length > 0 && (
                 <Field
                     label="Debt management plan"

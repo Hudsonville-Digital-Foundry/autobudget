@@ -13,7 +13,7 @@ func accountTools() []Tool {
 		{
 			Name: "accounts_list", Title: "List bank accounts",
 			Description: "The bank accounts read through SimpleFIN bank sync that the person can see: their own, and any another household member shared. " +
-				"Each has its balance, when the bank last reported it, the budget it checks in after each sync, who connected it, and whether it's shared. " +
+				"Each has its balance, when the bank last reported it, the budgets it checks in after each sync, who connected it, and whether it's shared. " +
 				"Also says when each connection last synced and any problem SimpleFIN reported. Another login's account shows only if they shared it.",
 			Schema: object(map[string]any{}), Effect: Read, Household: true, Run: listAccountsTool,
 		},
@@ -29,13 +29,14 @@ func accountTools() []Tool {
 			}), Effect: Read, Household: true, Run: listTransactionsTool,
 		},
 		{
-			Name: "accounts_link", Title: "Link a bank account to a budget",
-			Description: "Make a bank account check in a budget after each sync, so the budget's balance stays current without anyone entering it. " +
-				"A budget follows one bank account. Send budget_id null to stop.",
+			Name: "accounts_link", Title: "Link a bank account to budgets",
+			Description: "Set the budgets a bank account checks in after each sync, so their balances stay current without anyone entering them. " +
+				"A budget can follow several accounts and adds up its share of each. An account can keep several budgets up to date: " +
+				"they split its balance in proportion to what each needs that day. Send the whole list; [] stops it.",
 			Schema: object(map[string]any{
 				"account_id": account,
-				"budget_id":  map[string]any{"type": []string{"integer", "null"}, "description": "The budget, from budgets_list, or null for none."},
-			}, "account_id", "budget_id"), Effect: Write, Household: true, Run: linkAccountTool,
+				"budget_ids": map[string]any{"type": "array", "items": integer, "description": "The budgets, by ID from budgets_list, or [] for none."},
+			}, "account_id", "budget_ids"), Effect: Write, Household: true, Run: linkAccountTool,
 		},
 		{
 			Name: "accounts_share", Title: "Share a bank account with the household",
@@ -76,14 +77,16 @@ func listAccountsTool(ctx context.Context, call Call) (any, error) {
 			row := map[string]any{
 				"id": account.ID, "name": account.Name, "bank": account.Bank, "currency": account.Currency,
 				"balance": dollars(account.Balance), "balance_at": account.BalanceAt, "last_synced": connection.SyncedAt,
-				"budget": nil, "problem": connection.LastError, "shared": account.Shared, "connected_by": connection.ConnectedBy, "mine": connection.Mine,
+				"budgets": []map[string]any{}, "problem": connection.LastError, "shared": account.Shared, "connected_by": connection.ConnectedBy, "mine": connection.Mine,
 			}
 			if account.Available != nil {
 				row["available"] = dollars(*account.Available)
 			}
-			if account.BudgetID != nil {
-				row["budget"] = map[string]any{"id": *account.BudgetID, "name": names[*account.BudgetID]}
+			linked := []map[string]any{}
+			for _, id := range account.BudgetIDs {
+				linked = append(linked, map[string]any{"id": id, "name": names[id]})
 			}
+			row["budgets"] = linked
 			rows = append(rows, row)
 		}
 	}
@@ -119,8 +122,8 @@ func listTransactionsTool(ctx context.Context, call Call) (any, error) {
 
 func linkAccountTool(ctx context.Context, call Call) (any, error) {
 	in, err := Input[struct {
-		AccountID int64  `json:"account_id"`
-		BudgetID  *int64 `json:"budget_id"`
+		AccountID int64   `json:"account_id"`
+		BudgetIDs []int64 `json:"budget_ids"`
 	}](call)
 	if err != nil {
 		return nil, err
@@ -129,12 +132,12 @@ func linkAccountTool(ctx context.Context, call Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	account, err = actions.LinkBankAccount(ctx, call.User, account, in.BudgetID)
+	account, err = actions.LinkBankAccount(ctx, call.User, account, in.BudgetIDs)
 	if err != nil {
 		return nil, err
 	}
 
-	return map[string]any{"id": account.ID, "name": account.Name, "budget_id": account.BudgetID}, nil
+	return map[string]any{"id": account.ID, "name": account.Name, "budget_ids": account.BudgetIDs}, nil
 }
 
 func shareAccountTool(ctx context.Context, call Call) (any, error) {

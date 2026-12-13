@@ -1,8 +1,9 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Info, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import CardForm from '@/components/CardForm';
+import MoveDialog, { useBudgets, type MoveKind } from '@/components/MoveDialog';
 import {
     Badge,
     Button,
@@ -31,6 +32,7 @@ import type {
     Member,
     Payoff,
     SetAside,
+    SharedProps,
 } from '@/types';
 
 interface Props {
@@ -67,6 +69,11 @@ const monthOf = (day: string) => monthName(day.slice(0, 7));
 export default function DebtsPage({ debts, cards, bills, members, bank_accounts, bands, today }: Props) {
     const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
     const [editingCard, setEditingCard] = useState<Card | null>(null);
+    const [moving, setMoving] = useState<{ kind: MoveKind; id: number; name: string } | null>(null);
+    const current = usePage<SharedProps>().props.current_budget ?? 0;
+    const budgets = useBudgets();
+    const canMove = budgets.length > 1;
+    const budgetName = (id?: number) => budgets.find((budget) => budget.id === id)?.name;
     useSharedWindow(['loan:'], editingLoan ? `loan:${editingLoan.id || 'new'}` : null, (key) => {
         if (!key) return setEditingLoan(null);
         const loan = key === 'loan:new' ? blankLoan() : debts.loans.find((l) => l.id === windowId(key));
@@ -129,6 +136,11 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                                         .join(', ')}
                                     state={stateOf('loan', loan.id)}
                                     onEdit={() => setEditingLoan(loan)}
+                                    onMove={
+                                        canMove
+                                            ? () => setMoving({ kind: 'loan', id: loan.id, name: loan.name })
+                                            : undefined
+                                    }
                                 />
                             ))}
                         </ul>
@@ -165,6 +177,9 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                                           : 'No rate entered',
                                     card.rewards,
                                     card.annual_fee ? `${money(card.annual_fee, true)} a year` : null,
+                                    card.budget_id !== undefined &&
+                                        card.budget_id !== current &&
+                                        `Shared: ${budgetName(card.budget_id) ?? 'another budget'} pays its autopay`,
                                     card.debt_plan_id
                                         ? `Closed, in ${debts.loans.find((l) => l.id === card.debt_plan_id)?.name ?? 'a debt management plan'}`
                                         : card.carries_balance
@@ -177,6 +192,11 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
                                     card.carries_balance && !card.debt_plan_id ? stateOf('card', card.id) : undefined
                                 }
                                 onEdit={() => setEditingCard(card)}
+                                onMove={
+                                    canMove && card.budget_id === current && !card.debt_plan_id
+                                        ? () => setMoving({ kind: 'card', id: card.id, name: `the ${card.name} card` })
+                                        : undefined
+                                }
                             />
                         ))}
                     </ul>
@@ -193,6 +213,7 @@ export default function DebtsPage({ debts, cards, bills, members, bank_accounts,
 
                 <PayoffPanel debts={debts} bands={bands} />
             </div>
+            {moving && <MoveDialog {...moving} from={current} onClose={() => setMoving(null)} />}
             {editingLoan && (
                 <LoanDialog
                     loan={editingLoan}
@@ -223,11 +244,13 @@ function DebtRow({
     subtitle,
     state,
     onEdit,
+    onMove,
 }: {
     title: string;
     subtitle: string;
     state?: DebtState;
     onEdit: () => void;
+    onMove?: () => void;
 }) {
     return (
         <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
@@ -249,9 +272,16 @@ function DebtRow({
                     </span>
                 </span>
             )}
-            <Button size="sm" variant="ghost" onClick={onEdit}>
-                Edit
-            </Button>
+            <span className="flex gap-1">
+                <Button size="sm" variant="ghost" onClick={onEdit}>
+                    Edit
+                </Button>
+                {onMove && (
+                    <Button size="sm" variant="ghost" onClick={onMove}>
+                        Move
+                    </Button>
+                )}
+            </span>
         </li>
     );
 }

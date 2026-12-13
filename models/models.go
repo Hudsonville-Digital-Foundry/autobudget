@@ -103,6 +103,9 @@ type Card struct {
 	ArchivedAt *time.Time `json:"archived_at"`
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
+	// SharedWith are the other budgets whose bills can go on it, from budget_cards. BudgetID is
+	// the budget whose account pays its autopay.
+	SharedWith []int64 `json:"shared_with" db:"-"`
 }
 
 // Loan is money a budget's account pays back monthly, such as a car loan or mortgage. Amounts are
@@ -264,7 +267,9 @@ type BankAccount struct {
 	Balance          int64     `json:"balance"`
 	Available        *int64    `json:"available"`
 	BalanceAt        time.Time `json:"balance_at"`
-	BudgetID         *int64    `json:"budget_id"`
+	// BudgetIDs are the budgets it keeps up to date, from budget_bank_accounts. Several budgets
+	// split its balance by what each needs.
+	BudgetIDs []int64 `json:"budget_ids" db:"-"`
 	// Shared shows the account to everyone in the household, not only the person who connected it.
 	Shared    bool      `json:"shared"`
 	CreatedAt time.Time `json:"created_at"`
@@ -281,6 +286,20 @@ type BankTransaction struct {
 	Pending       bool       `json:"pending"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Todo is something someone has to do outside Autobudget, such as changing which account a bill is
+// paid from after it moved to another budget. A to-do for a private budget is its owner's alone.
+type Todo struct {
+	ID              int64      `json:"id"`
+	HouseholdID     int64      `json:"household_id"`
+	BudgetID        *int64     `json:"budget_id"`
+	Text            string     `json:"text"`
+	CreatedByUserID *int64     `json:"created_by_user_id"`
+	DoneAt          *time.Time `json:"done_at"`
+	DoneByUserID    *int64     `json:"done_by_user_id"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {

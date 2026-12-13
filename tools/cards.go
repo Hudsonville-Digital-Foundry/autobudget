@@ -24,6 +24,9 @@ var cardProperties = map[string]any{
 	"balance":         nullableMoney("The balance carried from month to month, in dollars. A linked bank account keeps it current instead."),
 	"payment":         nullableMoney("What is paid toward the carried balance each month, in dollars."),
 	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "A bank account from accounts_list that keeps the balance current, or null."},
+	"shared_with": map[string]any{"type": "array", "items": integer,
+		"description": "Other budgets, by ID from budgets_list, whose bills can go on this card too. Each budget sets aside for its own bills " +
+			"and the budget the card is in pays the autopay. Send the whole list; [] stops sharing, and bills from a budget it stops sharing with are paid from that budget's account."},
 	"debt_plan_id": map[string]any{"type": []string{"integer", "null"},
 		"description": "The debt management plan (a debt_plan loan from loans_list) the card is enrolled in, or null. A card in a plan is closed: " +
 			"no bills can be charged to it, and its balance counts as part of the plan's, so it leaves the payoff plans and card insights."},
@@ -52,6 +55,7 @@ type cardInput struct {
 	Payment        optional[numeric.Decimal] `json:"payment"`
 	BankAccountID  optional[int64]           `json:"bank_account_id"`
 	DebtPlanID     optional[int64]           `json:"debt_plan_id"`
+	SharedWith     *[]int64                  `json:"shared_with"`
 }
 
 func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
@@ -79,6 +83,9 @@ func (in cardInput) apply(d actions.CardDetails) actions.CardDetails {
 	setOptional(in.Payment, &d.Payment, actions.Cents)
 	setOptional(in.BankAccountID, &d.BankAccountID, same[int64])
 	setOptional(in.DebtPlanID, &d.DebtPlanID, same[int64])
+	if in.SharedWith != nil {
+		d.SharedWith = append([]int64{}, *in.SharedWith...)
+	}
 
 	return d
 }
@@ -89,8 +96,9 @@ func cardTools() []Tool {
 	return []Tool{
 		{
 			Name: "cards_list", Title: "List credit cards",
-			Description: "The credit cards a budget's account pays off in full by autopay, with each one's statement close and payment days, " +
-				"the bills charged to it, the expected statement, and the next autopay date and amount.",
+			Description: "The credit cards a budget's bills can go on: the ones its account pays off by autopay, and ones another budget pays that are shared with it " +
+				"(budget_id is the budget that pays the autopay, shared_with the others). Each has its statement close and payment days, " +
+				"this budget's bills charged to it, the expected statement, and the next autopay date and amount.",
 			Schema: object(map[string]any{}), Effect: Read, Run: listCardsTool,
 		},
 		{
@@ -143,6 +151,7 @@ func cardRow(c models.Card) map[string]any {
 		"annual_fee": dollarsOf(c.AnnualFee), "credit_limit": dollarsOf(c.CreditLimit), "rate": percentOf(c.Rate),
 		"promo_rate": percentOf(c.PromoRate), "promo_ends_on": c.PromoEndsOn, "carries_balance": c.CarriesBalance,
 		"balance": dollarsOf(c.Balance), "payment": dollarsOf(c.Payment), "bank_account_id": c.BankAccountID, "debt_plan_id": c.DebtPlanID,
+		"budget_id": c.BudgetID, "shared_with": c.SharedWith,
 	}
 }
 

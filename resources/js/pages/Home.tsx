@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import CheckInForm from '@/components/CheckInForm';
 import PlanSummary, { StatusBadge } from '@/components/PlanSummary';
-import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
+import { Button, ButtonLink, Checkbox, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { dayMonth, money, shortDate, weekday } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CheckIn, Member, Plan, SetAside, SharedProps, Status } from '@/types';
+import type { CheckIn, Member, Plan, SetAside, SharedProps, Status, Todo } from '@/types';
 
 interface Props {
     plan: Plan;
@@ -16,9 +16,10 @@ interface Props {
     last_check_in: CheckIn | null;
     today: string;
     others: { id: number; name: string; status: Status; short_by: number; ahead_by: number; needed_now: number }[];
+    todos: Todo[];
 }
 
-export default function Home({ plan, members, set_asides, last_check_in, today, others }: Props) {
+export default function Home({ plan, members, set_asides, last_check_in, today, others, todos }: Props) {
     const checkedInToday = last_check_in?.on === today;
     const { budgets = [], current_budget, auth } = usePage<SharedProps>().props;
     const name = budgets.find((budget) => budget.id === current_budget)?.name ?? 'Your bills account';
@@ -70,6 +71,8 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                 </Panel>
             </div>
 
+            {todos.some((todo) => !todo.done_at) && <TodoPanel todos={todos} />}
+
             {plan.split_changes.length > 0 && (
                 <Panel
                     title="Change a direct-deposit split"
@@ -104,7 +107,11 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
             )}
 
             {plan.cards.length > 0 && (
-                <Panel title="Credit cards" description="Paid in full from this account by autopay." className="mt-6">
+                <Panel
+                    title="Credit cards"
+                    description="The cards this budget’s bills go on, paid in full by autopay."
+                    className="mt-6"
+                >
                     <ul className="divide-y">
                         {plan.cards.map((card) => (
                             <li key={card.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
@@ -205,6 +212,39 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                 </Panel>
             )}
         </AppLayout>
+    );
+}
+
+/** Things to do at the bank after moving a bill or card to another budget, ticked off here. */
+function TodoPanel({ todos }: { todos: Todo[] }) {
+    return (
+        <Panel
+            title="To do at the bank"
+            description="After moving things between budgets, these keep the money coming from the right account. Tick each one off once it’s done."
+            className="mt-6"
+        >
+            <ul className="space-y-2">
+                {todos.map((todo) => (
+                    <li key={todo.id}>
+                        <label className="flex items-start gap-2 text-sm">
+                            <Checkbox
+                                checked={!!todo.done_at}
+                                onChange={(e) =>
+                                    router.put(
+                                        `/todos/${todo.id}`,
+                                        { done: e.target.checked },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            />
+                            <span className={cn(todo.done_at && 'text-muted-foreground line-through')}>
+                                {todo.text}
+                            </span>
+                        </label>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
     );
 }
 

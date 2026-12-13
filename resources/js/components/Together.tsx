@@ -227,7 +227,10 @@ export function ChangeNotes() {
     );
 
     return (
-        <div className="pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-xs flex-col gap-2" aria-live="polite">
+        <div
+            className="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex max-w-xs flex-col gap-2 sm:bottom-4"
+            aria-live="polite"
+        >
             {notes.map((note) => (
                 <div key={note.id} className="animate-slide-up rounded-xl border bg-card px-4 py-3 text-sm shadow-lg">
                     {note.text}

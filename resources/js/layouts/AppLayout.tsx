@@ -1,5 +1,15 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Lock, LogOut } from 'lucide-react';
+import {
+    ChartLine,
+    CreditCard,
+    History,
+    House,
+    Lock,
+    LogOut,
+    ReceiptText,
+    Settings,
+    type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
@@ -10,13 +20,14 @@ import { useHousehold } from '@/lib/live';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-const navigation = [
-    { href: '/', label: 'Home' },
-    { href: '/set-asides', label: 'Bills and goals' },
-    { href: '/forecast', label: 'Forecast' },
-    { href: '/debts', label: 'Loans and cards' },
-    { href: '/check-ins', label: 'History' },
-    { href: '/settings', label: 'Settings' },
+/** The main pages. Phones show them in a tab bar at the bottom, by their short names. */
+const navigation: { href: string; label: string; short: string; icon: LucideIcon }[] = [
+    { href: '/', label: 'Home', short: 'Home', icon: House },
+    { href: '/set-asides', label: 'Bills and goals', short: 'Bills', icon: ReceiptText },
+    { href: '/forecast', label: 'Forecast', short: 'Forecast', icon: ChartLine },
+    { href: '/debts', label: 'Loans and cards', short: 'Loans', icon: CreditCard },
+    { href: '/check-ins', label: 'History', short: 'History', icon: History },
+    { href: '/settings', label: 'Settings', short: 'Settings', icon: Settings },
 ];
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -60,7 +71,7 @@ export default function AppLayout({ title, children }: { title: string; children
                         </button>
                     </div>
                 </div>
-                <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4" aria-label="Main">
+                <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 max-sm:hidden" aria-label="Main">
                     {navigation.map((item) => (
                         <Link
                             key={item.href}
@@ -78,20 +89,61 @@ export default function AppLayout({ title, children }: { title: string; children
                 </nav>
             </header>
             <FollowAlong />
-            <main key={path} className="mx-auto max-w-4xl animate-page-in px-4 py-6 sm:py-10">
+            <main key={path} className="mx-auto max-w-4xl animate-page-in px-4 pt-6 pb-28 sm:py-10">
                 {children}
             </main>
+            <TabBar isActive={isActive} />
             <ChangeNotes />
             <HighFives />
             {shown && (
                 <div
                     role="status"
-                    className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md rounded-lg border bg-card px-4 py-3 text-sm shadow-lg"
+                    className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md animate-slide-up rounded-xl border bg-card px-4 py-3 text-sm shadow-lg sm:bottom-4"
                 >
                     {shown}
                 </div>
             )}
         </div>
+    );
+}
+
+/** The main pages within thumb's reach on a phone, the way most phone apps put them. */
+function TabBar({ isActive }: { isActive: (href: string) => boolean }) {
+    return (
+        <nav
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        >
+            <ul className="grid grid-cols-6">
+                {navigation.map((item) => {
+                    const active = isActive(item.href);
+                    const Icon = item.icon;
+
+                    return (
+                        <li key={item.href}>
+                            <Link
+                                href={item.href}
+                                aria-current={active ? 'page' : undefined}
+                                className={cn(
+                                    'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] transition-colors',
+                                    active ? 'font-medium text-primary' : 'text-muted-foreground',
+                                )}
+                            >
+                                <span
+                                    className={cn(
+                                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                                        active && 'bg-primary/10',
+                                    )}
+                                >
+                                    <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
+                                </span>
+                                {item.short}
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </nav>
     );
 }
 

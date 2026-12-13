@@ -274,14 +274,14 @@ function CardsPanel({ cards, states }: { cards: Card[]; states: CardState[] }) {
                     const state = states.find((s) => s.id === card.id);
                     return (
                         <li key={card.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-                            <span className="min-w-0 flex-1">
+                            <span className="min-w-0 flex-1 basis-48">
                                 <span className="font-medium">{card.name}</span>
                                 <span className="block text-sm text-muted-foreground">
                                     Closes on {dayLabel(card.close_day)}, autopays on {dayLabel(card.due_day)}
                                 </span>
                             </span>
                             {state && (
-                                <span className="text-right text-sm tabular-nums">
+                                <span className="text-sm tabular-nums max-sm:order-last max-sm:w-full sm:text-right">
                                     {money(state.statement)} on the statement closing {shortDate(state.closes_on)}
                                     <span className="block text-xs text-muted-foreground">
                                         Next autopay {money(state.payment)} on {shortDate(state.payment_on)}

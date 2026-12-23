@@ -373,3 +373,51 @@ func FindCard(ctx context.Context, user *models.User, id int64) (models.Card, Bu
 
 	return cards[0], b, err
 }
+
+// loadCardBalances reads the synced balance of each card the budget pays in full by itself, with
+// the purchases posted since its last statement closed and the bill charges already matched to
+// its transactions. A card that carries a balance is paid down by the debts plan instead, and a
+// card shared with other budgets holds their bills too, so neither is planned from its balance.
+func loadCardBalances(ctx context.Context, b Budget) (map[int64]*budget.CardBalance, error) {
+	balances := map[int64]*budget.CardBalance{}
+	for _, card := range b.Cards {
+		if card.BankAccountID == nil || card.CarriesBalance || card.DebtPlanID != nil ||
+			card.BudgetID != b.Budget.ID || len(card.SharedWith) > 0 {
+			continue
+		}
+		account, err := model.Find[models.BankAccount](ctx, *card.BankAccountID)
+		if db.IsNotFound(err) || (err == nil && account.BalanceAt.IsZero()) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		on := date.Of(account.BalanceAt.In(b.Location()))
+		synced := &budget.CardBalance{Owed: budget.Cents(-account.Balance), On: on}
+		closed := budget.Card{CloseDay: card.CloseDay, DueDay: card.DueDay}.ClosingOnOrBefore(on)
+		transactions, err := model.Query[models.BankTransaction]().WhereEq("bank_account_id", account.ID).
+			WhereEq("pending", false).Where("posted_on", ">", closed).Where("posted_on", "<=", on).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range transactions {
+			synced.Purchases = append(synced.Purchases, budget.Purchase{On: *t.PostedOn, Amount: budget.Cents(-t.Amount)})
+		}
+
+		matches, err := model.Query[models.Match]().Where("due_on", ">", on.AddDays(-statementDays)).
+			WhereIn("bank_transaction_id", db.Table("bank_transactions").WhereEq("bank_account_id", account.ID).Select("id")).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range matches {
+			synced.Matched = append(synced.Matched, budget.Charge{SetAsideID: m.SetAsideID, On: m.DueOn})
+		}
+		balances[card.ID] = synced
+	}
+
+	return balances, nil
+}
+
+// statementDays reaches back past a statement's open charges.
+const statementDays = 70

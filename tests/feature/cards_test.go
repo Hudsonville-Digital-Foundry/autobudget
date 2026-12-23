@@ -2,11 +2,13 @@ package feature_test
 
 import (
 	"testing"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"autobudget/actions"
 	"autobudget/models"
 	"autobudget/tests"
 )
@@ -78,4 +80,57 @@ func TestClaudeChargesBillsToACard(t *testing.T) {
 	c.AssertDatabaseHas("cards", db.Values{"id": cardID, "due_day": 10})
 	call(c, token, "cards_archive", map[string]any{"card_id": cardID})
 	c.AssertDatabaseHas("set_asides", db.Values{"id": rent.ID, "card_id": nil})
+}
+
+func TestASyncedCardPlansItsBalanceOnTheRightAutopays(t *testing.T) {
+	c := tests.New(t)
+	c.TravelTo(time.Date(2027, 1, 20, 17, 0, 0, 0, time.UTC))
+	user := tests.Household(t, c)
+	newFakeBridge(c)
+	account := connectBank(t, c, user)
+	if _, err := db.Table("bank_transactions").WhereEq("bank_account_id", account.ID).Delete(c.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// $500 owed: $30 posted after the Jan 14 close, the rest on the statement that closed then.
+	if _, err := db.Table("bank_accounts").WhereEq("id", account.ID).Update(c.Context(), db.Values{"balance": -50000, "balance_at": c.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	posted := date.Date{Year: 2027, Month: 1, Day: 18}
+	if err := model.Create(c.Context(), &models.BankTransaction{BankAccountID: account.ID, RemoteID: "c1", PostedOn: &posted, Amount: -3000, Description: "HARDWARE"}); err != nil {
+		t.Fatal(err)
+	}
+
+	c.ActingAs(user).From("/set-asides").PostJSON("/cards", map[string]any{"name": "Visa", "close_day": 14, "due_day": 9, "bank_account_id": account.ID}).AssertRedirectBack()
+	card, err := model.Query[models.Card]().WhereEq("name", "Visa").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	account2, err := actions.CurrentBudget(c.Context(), user, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := actions.LoadBudget(c.Context(), account2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A bill charged Jan 25, after the sync, goes on the statement closing Feb 14.
+	addBill(t, c, b, "Streaming", 2000, &card)
+
+	_, plan, err := actions.PlanFor(c.Context(), account2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payments := map[string]int64{}
+	for _, event := range plan.Timeline {
+		if event.Card {
+			payments[event.Date.String()] += int64(event.Amount)
+		}
+	}
+	// Feb 9 pays the $470 left on the closed statement; Mar 9 the $30 posted since and the $20 bill.
+	if payments["2027-02-09"] != 47000 || payments["2027-03-09"] != 5000 {
+		t.Errorf("card payments = %v, want $470 on 02-09 and $50 on 03-09", payments)
+	}
+	if state := plan.Cards[0]; state.PaymentOn.String() != "2027-02-09" || state.Payment != 47000 || state.Statement != 5000 {
+		t.Errorf("card state = %+v, want $470 on 02-09 and $50 on the open statement", state)
+	}
 }

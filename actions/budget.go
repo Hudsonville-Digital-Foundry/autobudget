@@ -35,6 +35,8 @@ type Budget struct {
 	// Paid is what already left the budget's own bank accounts toward its set-asides' due dates,
 	// by set-aside and due date, from matched transactions.
 	Paid map[int64]map[date.Date]int64
+	// CardBalances are the synced balances of the cards this budget pays in full, by card ID.
+	CardBalances map[int64]*budget.CardBalance
 }
 
 // VisibleBudgets are the household's budgets this person can see: every shared one, and their own
@@ -156,6 +158,11 @@ func LoadBudget(ctx context.Context, account models.Budget) (Budget, error) {
 		return Budget{}, err
 	}
 
+	b.CardBalances, err = loadCardBalances(ctx, b)
+	if err != nil {
+		return Budget{}, err
+	}
+
 	return b, nil
 }
 
@@ -191,7 +198,7 @@ func (b Budget) Input(today date.Date) budget.Input {
 		in.SetAsides = append(in.SetAsides, input)
 	}
 	for _, card := range b.Cards {
-		in.Cards = append(in.Cards, budget.Card{ID: card.ID, Name: card.Name, CloseDay: card.CloseDay, DueDay: card.DueDay})
+		in.Cards = append(in.Cards, budget.Card{ID: card.ID, Name: card.Name, CloseDay: card.CloseDay, DueDay: card.DueDay, Synced: b.CardBalances[card.ID]})
 	}
 
 	return in

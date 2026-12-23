@@ -124,8 +124,9 @@ export default function Home({ plan, members, set_asides, last_check_in, today, 
                                     Autopay {money(card.payment)} on {shortDate(card.payment_on)}
                                 </span>
                                 <span className="w-full text-muted-foreground sm:w-auto">
-                                    {money(card.statement)} expected on the statement closing{' '}
-                                    {shortDate(card.closes_on)}
+                                    {card.payment_closed_on === card.closes_on
+                                        ? `${money(card.statement)} expected on the statement closing ${shortDate(card.closes_on)}`
+                                        : `For the statement closed ${shortDate(card.payment_closed_on)}. Then ${money(card.statement)} on the one closing ${shortDate(card.closes_on)}, paid ${shortDate(card.statement_paid_on)}`}
                                 </span>
                             </li>
                         ))}

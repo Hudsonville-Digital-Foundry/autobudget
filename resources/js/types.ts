@@ -215,8 +215,12 @@ export interface CardState {
     closes_on: string;
     /** Cents expected on the open statement. */
     statement: number;
+    /** The autopay that pays the open statement. */
+    statement_paid_on: string;
     payment_on: string;
     payment: number;
+    /** When the statement the next autopay pays closed (or closes). */
+    payment_closed_on: string;
 }
 
 export interface Transfer {

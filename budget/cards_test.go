@@ -63,8 +63,11 @@ func TestChargesLeaveOnTheAutopayDate(t *testing.T) {
 		t.Fatalf("cards = %+v", plan.Cards)
 	}
 	state := plan.Cards[0]
-	if state.ClosesOn != day("2027-01-20") || state.Statement != 12000 || state.PaymentOn != day("2027-01-15") {
-		t.Errorf("card state = %+v, want the statement closing 01-20 at $120, and December's paid 01-15", state)
+	if state.ClosesOn != day("2027-01-20") || state.Statement != 12000 || state.StatementPaidOn != day("2027-02-15") {
+		t.Errorf("card state = %+v, want the statement closing 01-20 at $120, paid 02-15", state)
+	}
+	if state.PaymentOn != day("2027-01-15") || state.PaymentClosedOn != day("2026-12-20") {
+		t.Errorf("card state = %+v, want the next autopay 01-15 paying the statement closed 12-20", state)
 	}
 	// December's statement held the 12-08 and 12-12 charges.
 	if state.Payment != 12000 {
@@ -78,5 +81,54 @@ func TestChargesLeaveOnTheAutopayDate(t *testing.T) {
 	})
 	if direct.SteadyTotal != plan.SteadyTotal {
 		t.Errorf("steady with a card %d, without %d", plan.SteadyTotal, direct.SteadyTotal)
+	}
+}
+
+// A card that closes on the 14th and autopays on the 9th, on a day between the close and its
+// autopay: charges made after the close go on the autopay a cycle later.
+func TestChargesAfterTheCloseGoOnTheNextAutopay(t *testing.T) {
+	card := Card{ID: 2, Name: "Venture", CloseDay: 14, DueDay: 9}
+	for charged, paid := range map[string]string{
+		"2026-12-02": "2027-01-09",
+		"2026-12-14": "2027-01-09",
+		"2026-12-15": "2027-02-09",
+		"2026-12-23": "2027-02-09",
+		"2027-01-02": "2027-02-09",
+	} {
+		if got := card.PaymentFor(day(charged)); got != day(paid) {
+			t.Errorf("charge on %s paid %s, want %s", charged, got, paid)
+		}
+	}
+
+	hardware := SetAside{ID: 1, Name: "Hardware", Amount: 20000, CardID: 2, Repeat: Repeat{Unit: Once, Anchor: day("2026-12-23")}, Since: day("2026-12-20")}
+	dog := monthly(2, "Dog", 10000, "2027-01-02")
+	dog.CardID = 2
+	plan := Calculate(Input{
+		Today:     day("2026-12-23"),
+		Members:   []Member{biweekly(1, "2027-01-01")},
+		SetAsides: []SetAside{hardware, dog},
+		Cards:     []Card{card},
+		Balance:   100000,
+		BalanceOn: day("2026-12-23"),
+	})
+
+	byDate := map[string]Cents{}
+	for _, event := range plan.Timeline {
+		if event.Card {
+			byDate[event.Date.String()] += event.Amount
+		}
+	}
+	// 12-02 dog charge is on the statement closed 12-14; the hardware and the 01-02 dog charge
+	// are on the one closing 01-14.
+	if byDate["2027-01-09"] != 10000 || byDate["2027-02-09"] != 30000 {
+		t.Errorf("card payments = %v, want $100 on 01-09 and $300 on 02-09", byDate)
+	}
+
+	state := plan.Cards[0]
+	if state.ClosesOn != day("2027-01-14") || state.Statement != 30000 || state.StatementPaidOn != day("2027-02-09") {
+		t.Errorf("card state = %+v, want $300 on the statement closing 01-14, paid 02-09", state)
+	}
+	if state.PaymentOn != day("2027-01-09") || state.Payment != 10000 || state.PaymentClosedOn != day("2026-12-14") {
+		t.Errorf("card state = %+v, want $100 on 01-09 for the statement closed 12-14", state)
 	}
 }

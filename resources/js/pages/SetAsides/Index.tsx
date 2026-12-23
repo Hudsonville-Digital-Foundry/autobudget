@@ -362,10 +362,14 @@ function CardsPanel({
                             </span>
                             {state && (
                                 <span className="text-sm tabular-nums max-sm:order-last max-sm:w-full sm:text-right">
-                                    {money(state.statement)} on the statement closing {shortDate(state.closes_on)}
-                                    <span className="block text-xs text-muted-foreground">
-                                        Next autopay {money(state.payment)} on {shortDate(state.payment_on)}
-                                    </span>
+                                    {money(state.statement)} on the statement closing {shortDate(state.closes_on)}, paid{' '}
+                                    {shortDate(state.statement_paid_on)}
+                                    {state.payment_closed_on !== state.closes_on && (
+                                        <span className="block text-xs text-muted-foreground">
+                                            Next autopay {money(state.payment)} on {shortDate(state.payment_on)}, for
+                                            the statement closed {shortDate(state.payment_closed_on)}
+                                        </span>
+                                    )}
                                 </span>
                             )}
                             <span className="flex gap-1">

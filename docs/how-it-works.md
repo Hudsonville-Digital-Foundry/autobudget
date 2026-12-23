@@ -61,7 +61,7 @@ When part of a paycheck lands in a budget's account by itself, give that paychec
 
 ## Credit cards
 
-A budget can pay off credit cards in full by autopay, for example a rewards card that carries the bills. Give each card the day its statement closes and the day its autopay runs. A bill charged to a card leaves the account on the autopay after the statement it lands on, so the plan makes sure the money is there for that payment and not on the day the bill is charged. The yearly cost, and so the steady transfer, doesn't change. Bills and goals shows each card's expected statement and next autopay.
+A budget can pay off credit cards in full by autopay, for example a rewards card that carries the bills. Give each card the day its statement closes and the day its autopay runs. A bill charged to a card leaves the account on the autopay after the statement it lands on, so the plan makes sure the money is there for that payment and not on the day the bill is charged. The yearly cost, and so the steady transfer, doesn't change. Bills and goals shows each card's expected statement and the autopay that pays it. Between a statement's close and its autopay, the next autopay pays the statement that just closed, and anything charged after the close is on the open statement, paid an autopay later.
 
 ## The steady transfer
 

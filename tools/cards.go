@@ -98,7 +98,7 @@ func cardTools() []Tool {
 			Name: "cards_list", Title: "List credit cards",
 			Description: "The credit cards a budget's bills can go on: the ones its account pays off by autopay, and ones another budget pays that are shared with it " +
 				"(budget_id is the budget that pays the autopay, shared_with the others). Each has its statement close and payment days, " +
-				"this budget's bills charged to it, the expected statement, and the next autopay date and amount.",
+				"this budget's bills charged to it, the expected open statement and the autopay that pays it (statement_paid_on), and the next autopay date and amount. Between a close and its autopay, the next autopay pays the statement that already closed (next_autopay_pays_statement_closed), not the open one.",
 			Schema: object(map[string]any{}), Effect: Read, Run: listCardsTool,
 		},
 		{
@@ -138,7 +138,9 @@ func listCardsTool(ctx context.Context, call Call) (any, error) {
 		}
 		state := plan.Cards[i]
 		row["charged"], row["statement_closes"], row["expected_statement"] = charged, state.ClosesOn, dollars(state.Statement)
+		row["statement_paid_on"] = state.StatementPaidOn
 		row["next_autopay"], row["next_autopay_amount"] = state.PaymentOn, dollars(state.Payment)
+		row["next_autopay_pays_statement_closed"] = state.PaymentClosedOn
 		rows = append(rows, row)
 	}
 

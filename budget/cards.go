@@ -18,17 +18,22 @@ type Card struct {
 	DueDay   int
 }
 
-// CardState is a card's next statement and payment.
+// CardState is a card's next statement and payment. Between a close and its autopay these are two
+// different statements: the next autopay pays the one that already closed, and the open statement
+// is paid an autopay later.
 type CardState struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// ClosesOn is when the open statement closes, and Statement what's expected on it from
-	// set-asides charged to the card.
-	ClosesOn  date.Date `json:"closes_on"`
-	Statement Cents     `json:"statement"`
-	// PaymentOn is the next autopay, and Payment what it takes out of the account.
-	PaymentOn date.Date `json:"payment_on"`
-	Payment   Cents     `json:"payment"`
+	// ClosesOn is when the open statement closes, Statement what's expected on it from set-asides
+	// charged to the card, and StatementPaidOn the autopay that pays it.
+	ClosesOn        date.Date `json:"closes_on"`
+	Statement       Cents     `json:"statement"`
+	StatementPaidOn date.Date `json:"statement_paid_on"`
+	// PaymentOn is the next autopay, Payment what it takes out of the account, and PaymentClosedOn
+	// the close of the statement it pays.
+	PaymentOn       date.Date `json:"payment_on"`
+	Payment         Cents     `json:"payment"`
+	PaymentClosedOn date.Date `json:"payment_closed_on"`
 }
 
 // ClosingOnOrAfter is the statement close on or after a day.
@@ -91,9 +96,14 @@ func cardStates(in Input) []CardState {
 	for _, card := range in.Cards {
 		closes := card.ClosingOnOrAfter(in.Today)
 		previous := dayOfMonth(firstOfMonth(closes).AddMonths(-1), card.CloseDay)
-		state := CardState{ID: card.ID, Name: card.Name, ClosesOn: closes, PaymentOn: card.PaymentFor(closes)}
+		paidOn := card.PaymentFor(closes)
+		state := CardState{
+			ID: card.ID, Name: card.Name,
+			ClosesOn: closes, StatementPaidOn: paidOn,
+			PaymentOn: paidOn, PaymentClosedOn: closes,
+		}
 		if paid := card.PaymentFor(previous); !paid.Before(in.Today) {
-			state.PaymentOn = paid
+			state.PaymentOn, state.PaymentClosedOn = paid, previous
 		}
 
 		for _, setAside := range in.SetAsides {

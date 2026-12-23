@@ -20,7 +20,7 @@ func budgetTools() []Tool {
 				"amount once catch-up ends, their direct-deposit split if they have one, and what to transfer by hand on top), the status " +
 				"(on_track, ahead, or short), how much short or ahead, money needed before the next payday, the estimated balance, the date " +
 				"today's balance covers bills through, the cushion, split_changes (deposit splits that no longer match the steady amount, " +
-				"to raise or lower at the employer), cards (each card's expected statement and next autopay), and every payday and due date in the next 60 days with the expected balance after " +
+				"to raise or lower at the employer), cards (each card's open statement and the autopay that pays it, and the next autopay, which pays the last closed statement when that isn't paid yet), and every payday and due date in the next 60 days with the expected balance after " +
 				"each. Amounts are dollars. Start here; budgets_list shows every budget at once.",
 			Schema: object(map[string]any{}), Effect: Read, Run: statusTool,
 		},
@@ -109,7 +109,9 @@ func statusOf(b actions.Budget, plan budget.Plan) map[string]any {
 	for _, card := range plan.Cards {
 		cards = append(cards, map[string]any{
 			"card_id": card.ID, "card": card.Name, "statement_closes": card.ClosesOn, "expected_statement": dollars(card.Statement),
-			"next_autopay": card.PaymentOn, "next_autopay_amount": dollars(card.Payment),
+			"statement_paid_on": card.StatementPaidOn,
+			"next_autopay":      card.PaymentOn, "next_autopay_amount": dollars(card.Payment),
+			"next_autopay_pays_statement_closed": card.PaymentClosedOn,
 		})
 	}
 

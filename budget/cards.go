@@ -16,7 +16,39 @@ type Card struct {
 	// CloseDay and is paid on the next DueDay after it.
 	CloseDay int
 	DueDay   int
+	// Synced is what the card's bank last said it owes, when a synced account keeps it current.
+	// The plan pays that balance on the autopays it belongs to, and plans only the bills charged
+	// after it. Without it, every bill charged to the card is planned from its due dates.
+	Synced *CardBalance
 }
+
+// CardBalance is a card's balance from bank sync.
+type CardBalance struct {
+	// Owed is what the card owes at the end of On, positive.
+	Owed Cents
+	On   date.Date
+	// Purchases are the charges posted after the last statement closed, by the day they posted.
+	// They're on the open statement; the rest of Owed is on the one that closed.
+	Purchases []Purchase
+	// Matched are the bill charges already found in the card's transactions, so a charge just
+	// before On is known to be in Owed.
+	Matched []Charge
+}
+
+type Purchase struct {
+	On     date.Date
+	Amount Cents
+}
+
+// Charge is one due date of a set-aside.
+type Charge struct {
+	SetAsideID int64
+	On         date.Date
+}
+
+// postingDays is how long a card charge can take to post. A bill charged this close before the
+// balance that isn't matched to a transaction yet is planned on top of it.
+const postingDays = 5
 
 // CardState is a card's next statement and payment. Between a close and its autopay these are two
 // different statements: the next autopay pays the one that already closed, and the open statement
@@ -60,25 +92,68 @@ func (c Card) PaymentFor(charged date.Date) date.Date {
 // statementLookback reaches far enough back to find charges on a statement that isn't paid yet.
 const statementLookback = 70
 
-// cardPayments turns charges to each card into one payment event per autopay that falls after
-// the balance date and by end.
+// ClosingOnOrBefore is the statement close on or before a day.
+func (c Card) ClosingOnOrBefore(day date.Date) date.Date {
+	close := c.ClosingOnOrAfter(day)
+	if close != day {
+		close = dayOfMonth(firstOfMonth(close).AddMonths(-1), c.CloseDay)
+	}
+
+	return close
+}
+
+// autopays is what each autopay takes out of the account, for charges and balance through end.
+func (c Card) autopays(in Input, end date.Date) map[date.Date]Cents {
+	byDate := map[date.Date]Cents{}
+	matched := map[Charge]bool{}
+	if c.Synced != nil {
+		synced := *c.Synced
+		closed := c.ClosingOnOrBefore(synced.On)
+		var open Cents
+		for _, purchase := range synced.Purchases {
+			if purchase.On.After(closed) && purchase.Amount > 0 {
+				open += purchase.Amount
+			}
+		}
+		open = max(min(open, synced.Owed), 0)
+		byDate[c.PaymentFor(synced.On)] += open
+		// The closed statement is still owed only until its autopay; after that the bank shows the
+		// payment, or will once it posts.
+		if paid := c.PaymentFor(closed); paid.After(synced.On) {
+			byDate[paid] += max(synced.Owed-open, 0)
+		}
+		for _, charge := range synced.Matched {
+			matched[charge] = true
+		}
+	}
+
+	for _, setAside := range in.SetAsides {
+		if setAside.CardID != c.ID {
+			continue
+		}
+		for _, charged := range setAside.Repeat.Dues(in.BalanceOn.AddDays(-statementLookback), end) {
+			if c.Synced != nil && !charged.After(c.Synced.On) {
+				inBalance := !charged.After(c.Synced.On.AddDays(-postingDays)) || matched[Charge{setAside.ID, charged}]
+				if inBalance {
+					continue
+				}
+			}
+			byDate[c.PaymentFor(charged)] += setAside.AmountOn(charged)
+		}
+	}
+
+	return byDate
+}
+
+// cardPayments turns each card's charges and synced balance into one payment event per autopay
+// that falls after the balance date and by end.
 func cardPayments(in Input, end date.Date) []Event {
 	payments := []Event{}
 	for _, card := range in.Cards {
-		byDate := map[date.Date]Cents{}
-		for _, setAside := range in.SetAsides {
-			if setAside.CardID != card.ID {
-				continue
+		for day, amount := range card.autopays(in, end) {
+			if day.After(in.BalanceOn) && !day.After(end) && amount != 0 {
+				payments = append(payments, Event{Date: day, Kind: DueEvent, Label: card.Name + " payment", Amount: amount, ID: card.ID, Card: true})
 			}
-			for _, charged := range setAside.Repeat.Dues(in.BalanceOn.AddDays(-statementLookback), end) {
-				paid := card.PaymentFor(charged)
-				if paid.After(in.BalanceOn) && !paid.After(end) {
-					byDate[paid] += setAside.AmountOn(charged)
-				}
-			}
-		}
-		for day, amount := range byDate {
-			payments = append(payments, Event{Date: day, Kind: DueEvent, Label: card.Name + " payment", Amount: amount, ID: card.ID, Card: true})
 		}
 	}
 	slices.SortFunc(payments, func(a, b Event) int {
@@ -106,19 +181,8 @@ func cardStates(in Input) []CardState {
 			state.PaymentOn, state.PaymentClosedOn = paid, previous
 		}
 
-		for _, setAside := range in.SetAsides {
-			if setAside.CardID != card.ID {
-				continue
-			}
-			for _, charged := range setAside.Repeat.Dues(previous.AddDays(-statementLookback), closes) {
-				if charged.After(previous) {
-					state.Statement += setAside.AmountOn(charged)
-				}
-				if card.PaymentFor(charged) == state.PaymentOn {
-					state.Payment += setAside.AmountOn(charged)
-				}
-			}
-		}
+		autopays := card.autopays(in, closes)
+		state.Statement, state.Payment = autopays[state.StatementPaidOn], autopays[state.PaymentOn]
 		states = append(states, state)
 	}
 

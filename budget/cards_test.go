@@ -132,3 +132,62 @@ func TestChargesAfterTheCloseGoOnTheNextAutopay(t *testing.T) {
 		t.Errorf("card state = %+v, want $100 on 01-09 for the statement closed 12-14", state)
 	}
 }
+
+// With the card's balance from bank sync, the closed statement and what's posted since go on their
+// own autopays, and only bills charged after the sync are planned on top. A bill charged just
+// before the sync that isn't in the card's transactions yet still counts.
+func TestSyncedCardBalance(t *testing.T) {
+	card := Card{ID: 2, Name: "Venture", CloseDay: 14, DueDay: 9, Synced: &CardBalance{
+		Owed: 193672,
+		On:   day("2026-12-22"),
+		Purchases: []Purchase{
+			{On: day("2026-12-14"), Amount: 2000}, // on the close day: closed statement
+			{On: day("2026-12-21"), Amount: 500},
+		},
+		Matched: []Charge{{SetAsideID: 3, On: day("2026-12-20")}},
+	}}
+	dog := monthly(1, "Dog", 10000, "2027-01-02") // 12-02 charge is in the balance
+	dog.CardID = 2
+	hardware := SetAside{ID: 2, Name: "Hardware", Amount: 20000, CardID: 2, Repeat: Repeat{Unit: Once, Anchor: day("2026-12-23")}}
+	posted := SetAside{ID: 3, Name: "Posted", Amount: 3000, CardID: 2, Repeat: Repeat{Unit: Once, Anchor: day("2026-12-20")}}
+	pending := SetAside{ID: 4, Name: "Pending", Amount: 1500, CardID: 2, Repeat: Repeat{Unit: Once, Anchor: day("2026-12-21")}}
+	in := Input{
+		Today:     day("2026-12-23"),
+		Members:   []Member{biweekly(1, "2027-01-01")},
+		SetAsides: []SetAside{dog, hardware, posted, pending},
+		Cards:     []Card{card},
+		Balance:   300000,
+		BalanceOn: day("2026-12-21"),
+	}
+	plan := Calculate(in)
+
+	byDate := map[string]Cents{}
+	for _, event := range plan.Timeline {
+		if event.Card {
+			byDate[event.Date.String()] += event.Amount
+		}
+	}
+	// 01-09: the 12-14 statement, $1,936.72 less the $5 posted since. 02-09: the $5, the pending
+	// $15 charge, the hardware and the 01-02 dog charge.
+	if byDate["2027-01-09"] != 193172 || byDate["2027-02-09"] != 500+1500+20000+10000 {
+		t.Errorf("card payments = %v, want $1,931.72 on 01-09 and $320 on 02-09", byDate)
+	}
+	state := plan.Cards[0]
+	if state.Payment != 193172 || state.Statement != 32000 {
+		t.Errorf("card state = %+v, want $1,931.72 next and $320 on the open statement", state)
+	}
+
+	// After the 01-09 autopay, a sync no longer counts the closed statement.
+	card.Synced = &CardBalance{Owed: 50500, On: day("2027-01-10"), Purchases: []Purchase{{On: day("2026-12-21"), Amount: 500}, {On: day("2027-01-03"), Amount: 50000}}}
+	in.Cards, in.Today, in.BalanceOn = []Card{card}, day("2027-01-10"), day("2027-01-10")
+	in.SetAsides = []SetAside{dog}
+	byDate = map[string]Cents{}
+	for _, event := range Calculate(in).Timeline {
+		if event.Card {
+			byDate[event.Date.String()] += event.Amount
+		}
+	}
+	if byDate["2027-02-09"] != 50500 || byDate["2027-03-09"] != 10000 {
+		t.Errorf("card payments = %v, want $505 on 02-09 and $100 on 03-09", byDate)
+	}
+}

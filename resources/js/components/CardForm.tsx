@@ -54,7 +54,7 @@ export default function CardForm({
         payment: carries ? blankNull(payment) : null,
         promo_rate: blankNull(promoRate),
         promo_ends_on: blankNull(promoEnds),
-        bank_account_id: carries && bankAccount ? Number(bankAccount) : null,
+        bank_account_id: bankAccount ? Number(bankAccount) : null,
         debt_plan_id: plan ? Number(plan) : null,
         // Sharing with someone's private budget isn't in this list, and stays as it is.
         ...(others.length > 0 ? { shared_with: sharedWith.filter((id) => others.some((b) => b.id === id)) } : {}),
@@ -109,6 +109,24 @@ export default function CardForm({
                     <Input inputMode="decimal" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} />
                 </Field>
             </div>
+            {bankAccounts.length > 0 && !linkedElsewhere && (
+                <div className="grid items-start gap-4 sm:grid-cols-3">
+                    <Field
+                        label="Balance from the bank"
+                        error={errors.bank_account_id}
+                        hint="Plans each autopay from what the card owes."
+                    >
+                        <Select value={bankAccount} onChange={(e) => setBankAccount(e.target.value)}>
+                            <option value="">Not linked</option>
+                            {bankAccounts.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.name} ({money(Math.abs(a.balance), true)})
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                </div>
+            )}
             <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={carries} onChange={(e) => setCarries(e.target.checked)} />
                 It carries a balance from month to month
@@ -130,18 +148,6 @@ export default function CardForm({
                     <Field label="Paid toward it each month" error={errors.payment}>
                         <Input inputMode="decimal" value={payment} onChange={(e) => setPayment(e.target.value)} />
                     </Field>
-                    {bankAccounts.length > 0 && !linkedElsewhere && (
-                        <Field label="Balance from the bank" error={errors.bank_account_id}>
-                            <Select value={bankAccount} onChange={(e) => setBankAccount(e.target.value)}>
-                                <option value="">Typed in here</option>
-                                {bankAccounts.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                        {a.name} ({money(Math.abs(a.balance), true)})
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                    )}
                 </div>
             )}
             <div className="grid items-start gap-4 sm:grid-cols-3">

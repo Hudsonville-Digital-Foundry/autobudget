@@ -23,7 +23,7 @@ var cardProperties = map[string]any{
 	"carries_balance": map[string]any{"type": "boolean", "description": "True when the card isn't paid in full each month. Then give rate, balance, and payment."},
 	"balance":         nullableMoney("The balance carried from month to month, in dollars. A linked bank account keeps it current instead."),
 	"payment":         nullableMoney("What is paid toward the carried balance each month, in dollars."),
-	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "A bank account from accounts_list that keeps the balance current, or null."},
+	"bank_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "A bank account from accounts_list that keeps the balance current, or null. For a card paid in full, the plan then pays what the card owes on the autopays it belongs to, and plans only bills charged after the sync on top, so don't also add a bill for the card's statement."},
 	"shared_with": map[string]any{"type": "array", "items": integer,
 		"description": "Other budgets, by ID from budgets_list, whose bills can go on this card too. Each budget sets aside for its own bills " +
 			"and the budget the card is in pays the autopay. Send the whole list; [] stops sharing, and bills from a budget it stops sharing with are paid from that budget's account."},
